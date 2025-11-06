@@ -1,50 +1,166 @@
-# Welcome to your Expo app 👋
+# RFID Tire Management - Mobile App Demo
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A professional demo mobile application for the RFID Tire Management System, built with React Native and Expo.
 
-## Get started
+## Features
 
-1. Install dependencies
+### 🔐 Authentication
+- Beautiful login screen with demo access
+- Quick access as technician role
 
-   ```bash
-   npm install
-   ```
+### 📊 Dashboard
+- Real-time KPI cards showing:
+  - Active Vehicles (487)
+  - Scan Success Rate (98.5%)
+  - Daily Exceptions (23)
+  - Work Orders (142)
+- High-priority alert banner
+- Quick action buttons
+- Recent activity feed
 
-2. Start the app
+### 🚗 Vehicle Management
+- Complete vehicle listing with search
+- Status filters (Active, Warning, Locked, Maintenance)
+- Vehicle cards showing:
+  - License plate and type
+  - Depot location
+  - Tire count
+  - Last scan time
+  - Exception alerts
 
-   ```bash
-   npx expo start
-   ```
+### 📡 RFID Scanning
+- Interactive tire scanning simulation
+- Visual truck layout with 22 tire positions
+- Real-time scan progress (0-100%)
+- Animated scanning indicators
+- Scanned tire list with RFID tag data
+- RSSI signal strength display
+- Automatic completion alert
 
-In the output, you'll find options to open the app in a
+### 🔧 Work Orders
+- Work order management with filters
+- Priority badges (High, Medium, Low)
+- Status tracking (Pending, In Progress, Completed)
+- Quick action buttons (Start Work, Complete)
+- Detailed work order information
+- FAB for creating new work orders
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+### 👤 Profile
+- User profile with avatar
+- Performance statistics
+- Account settings
+- App configuration
+- Theme settings
+- Help & support
+- Logout functionality
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+## Tech Stack
 
-## Get a fresh project
+- **Framework**: React Native with Expo SDK 54
+- **Navigation**: Expo Router v6
+- **Language**: TypeScript
+- **UI**: SF Symbols icons (IconSymbol component)
+- **Animations**: React Native Animated API
 
-When you're ready, run:
+## Getting Started
 
+### Prerequisites
+- Node.js 18+ installed
+- Expo CLI installed globally
+- iOS Simulator (Mac) or Android Emulator
+
+### Installation
+
+1. Install dependencies:
 ```bash
-npm run reset-project
+npm install
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+2. Start the development server:
+```bash
+npm start
+```
 
-## Learn more
+3. Run on iOS:
+```bash
+npm run ios
+```
 
-To learn more about developing your project with Expo, look at the following resources:
+4. Run on Android:
+```bash
+npm run android
+```
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+5. Run on Web:
+```bash
+npm run web
+```
 
-## Join the community
+## Demo Credentials
 
-Join our community of developers creating universal apps.
+For the demo, simply click the "Continue as Technician" button on the login screen, or use any email/password combination.
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+## Screen Structure
+
+```
+app/
+├── _layout.tsx                 # Root layout
+├── login.tsx                   # Login screen
+└── (tabs)/
+    ├── _layout.tsx             # Tab navigation
+    ├── index.tsx               # Dashboard
+    ├── vehicles.tsx            # Vehicle list
+    ├── scan.tsx                # RFID scanner
+    ├── work-orders.tsx         # Work orders
+    └── profile.tsx             # User profile
+```
+
+## Key Features Demonstrated
+
+1. **Professional UI/UX**
+   - Clean, modern design
+   - Smooth animations
+   - Intuitive navigation
+   - Responsive layouts
+
+2. **RFID Simulation**
+   - 22 tire positions
+   - Real-time scanning animation
+   - Progress tracking
+   - Signal strength display
+
+3. **Fleet Management**
+   - Vehicle status monitoring
+   - Exception detection
+   - Maintenance tracking
+
+4. **Work Order System**
+   - Priority management
+   - Status workflow
+   - Quick actions
+
+## Demo Data
+
+The app uses realistic dummy data including:
+- 6 vehicles with various statuses
+- 5 work orders with different priorities
+- Real-time activity logs
+- Performance metrics
+
+## Future Enhancements
+
+- Real API integration with Laravel backend
+- Offline mode with local storage
+- Push notifications
+- Bluetooth RFID reader integration
+- Photo upload for work orders
+- Digital signatures
+- Multi-language support
+
+## License
+
+© 2024 RFID Tire Management System. All Rights Reserved.
+
+## Contact
+
+For demo questions or feedback, please contact the development team.

@@ -1,98 +1,424 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import React from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  SafeAreaView,
+  Dimensions,
+} from 'react-native';
+import { IconSymbol } from '@/components/ui/icon-symbol';
+import { router } from 'expo-router';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+const { width } = Dimensions.get('window');
 
-export default function HomeScreen() {
+export default function DashboardScreen() {
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+    <SafeAreaView style={styles.container}>
+      <ScrollView showsVerticalScrollIndicator={false}>
+        {/* Header */}
+        <View style={styles.header}>
+          <View>
+            <Text style={styles.greeting}>Welcome back,</Text>
+            <Text style={styles.userName}>Ahmed Al-Hassan</Text>
+          </View>
+          <TouchableOpacity
+            style={styles.notificationButton}
+            onPress={() => router.push('/notifications')}
+          >
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>3</Text>
+            </View>
+            <IconSymbol name="bell.fill" size={24} color="#1a1a1a" />
+          </TouchableOpacity>
+        </View>
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+        {/* Alert Banner */}
+        <TouchableOpacity style={styles.alertBanner} activeOpacity={0.8}>
+          <View style={styles.alertIcon}>
+            <IconSymbol name="exclamationmark.triangle.fill" size={24} color="#ff3b30" />
+          </View>
+          <View style={styles.alertContent}>
+            <Text style={styles.alertTitle}>3 High Priority Alerts</Text>
+            <Text style={styles.alertDescription}>Potential tire theft detected</Text>
+          </View>
+          <IconSymbol name="chevron.right" size={20} color="#666" />
+        </TouchableOpacity>
+
+        {/* KPI Cards */}
+        <View style={styles.kpiContainer}>
+          <View style={styles.kpiRow}>
+            <View style={[styles.kpiCard, { backgroundColor: '#007AFF' }]}>
+              <IconSymbol name="car.fill" size={32} color="#fff" />
+              <Text style={styles.kpiValue}>487</Text>
+              <Text style={styles.kpiLabel}>Active Vehicles</Text>
+              <View style={styles.kpiChange}>
+                <IconSymbol name="arrow.up" size={12} color="#4CD964" />
+                <Text style={styles.kpiChangeText}>+12 this week</Text>
+              </View>
+            </View>
+
+            <View style={[styles.kpiCard, { backgroundColor: '#34C759' }]}>
+              <IconSymbol name="checkmark.seal.fill" size={32} color="#fff" />
+              <Text style={styles.kpiValue}>98.5%</Text>
+              <Text style={styles.kpiLabel}>Scan Success Rate</Text>
+              <View style={styles.kpiChange}>
+                <IconSymbol name="arrow.up" size={12} color="#4CD964" />
+                <Text style={styles.kpiChangeText}>+2.3% vs last month</Text>
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.kpiRow}>
+            <View style={[styles.kpiCard, { backgroundColor: '#FF9500' }]}>
+              <IconSymbol name="exclamationmark.circle.fill" size={32} color="#fff" />
+              <Text style={styles.kpiValue}>23</Text>
+              <Text style={styles.kpiLabel}>Exceptions Today</Text>
+              <View style={styles.kpiChange}>
+                <IconSymbol name="arrow.down" size={12} color="#FF3B30" />
+                <Text style={styles.kpiChangeText}>-5 from yesterday</Text>
+              </View>
+            </View>
+
+            <View style={[styles.kpiCard, { backgroundColor: '#5856D6' }]}>
+              <IconSymbol name="wrench.fill" size={32} color="#fff" />
+              <Text style={styles.kpiValue}>142</Text>
+              <Text style={styles.kpiLabel}>Work Orders</Text>
+              <View style={styles.kpiChange}>
+                <Text style={styles.kpiChangeText}>67 pending</Text>
+              </View>
+            </View>
+          </View>
+        </View>
+
+        {/* Quick Actions */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Quick Actions</Text>
+          <View style={styles.quickActions}>
+            <TouchableOpacity
+              style={styles.actionButton}
+              onPress={() => router.push('/scan')}
+              activeOpacity={0.7}
+            >
+              <View style={[styles.actionIcon, { backgroundColor: '#007AFF' }]}>
+                <IconSymbol name="qrcode.viewfinder" size={28} color="#fff" />
+              </View>
+              <Text style={styles.actionText}>Start Scan</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.actionButton}
+              activeOpacity={0.7}
+            >
+              <View style={[styles.actionIcon, { backgroundColor: '#34C759' }]}>
+                <IconSymbol name="plus.circle.fill" size={28} color="#fff" />
+              </View>
+              <Text style={styles.actionText}>New Work Order</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.actionButton}
+              activeOpacity={0.7}
+            >
+              <View style={[styles.actionIcon, { backgroundColor: '#FF9500' }]}>
+                <IconSymbol name="list.bullet" size={28} color="#fff" />
+              </View>
+              <Text style={styles.actionText}>View Exceptions</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.actionButton}
+              activeOpacity={0.7}
+            >
+              <View style={[styles.actionIcon, { backgroundColor: '#5856D6' }]}>
+                <IconSymbol name="doc.text.fill" size={28} color="#fff" />
+              </View>
+              <Text style={styles.actionText}>Daily Report</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Recent Activity */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Recent Activity</Text>
+            <TouchableOpacity>
+              <Text style={styles.seeAllText}>See All</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.activityList}>
+            {[
+              {
+                icon: 'checkmark.circle.fill',
+                color: '#34C759',
+                title: 'Scan Completed',
+                description: 'Vehicle RUH-7845 - All tires verified',
+                time: '5 min ago',
+              },
+              {
+                icon: 'exclamationmark.triangle.fill',
+                color: '#FF9500',
+                title: 'Exception Detected',
+                description: 'Vehicle JED-3421 - 1 missing tire',
+                time: '23 min ago',
+              },
+              {
+                icon: 'wrench.fill',
+                color: '#5856D6',
+                title: 'Work Order Completed',
+                description: 'WO-2891 - Tire rotation on DAM-5632',
+                time: '1 hour ago',
+              },
+              {
+                icon: 'lock.fill',
+                color: '#FF3B30',
+                title: 'Vehicle Locked',
+                description: 'RUH-9823 - High confidence theft alert',
+                time: '2 hours ago',
+              },
+            ].map((activity, index) => (
+              <TouchableOpacity
+                key={index}
+                style={styles.activityItem}
+                activeOpacity={0.7}
+              >
+                <View style={[styles.activityIcon, { backgroundColor: activity.color + '20' }]}>
+                  <IconSymbol name={activity.icon as any} size={24} color={activity.color} />
+                </View>
+                <View style={styles.activityContent}>
+                  <Text style={styles.activityTitle}>{activity.title}</Text>
+                  <Text style={styles.activityDescription}>{activity.description}</Text>
+                </View>
+                <View style={styles.activityTime}>
+                  <Text style={styles.activityTimeText}>{activity.time}</Text>
+                  <IconSymbol name="chevron.right" size={16} color="#999" />
+                </View>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+
+        {/* Bottom Spacing */}
+        <View style={{ height: 20 }} />
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
+  container: {
+    flex: 1,
+    backgroundColor: '#f8f9fa',
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 20,
+    paddingTop: 10,
+  },
+  greeting: {
+    fontSize: 16,
+    color: '#666',
+    marginBottom: 4,
+  },
+  userName: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#1a1a1a',
+  },
+  notificationButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#fff',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  badge: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    backgroundColor: '#FF3B30',
+    borderRadius: 10,
+    minWidth: 20,
+    height: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 1,
+  },
+  badgeText: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  alertBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    backgroundColor: '#FFF3CD',
+    marginHorizontal: 20,
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 20,
+    borderLeftWidth: 4,
+    borderLeftColor: '#FF3B30',
   },
-  stepContainer: {
-    gap: 8,
+  alertIcon: {
+    marginRight: 12,
+  },
+  alertContent: {
+    flex: 1,
+  },
+  alertTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1a1a1a',
+    marginBottom: 2,
+  },
+  alertDescription: {
+    fontSize: 14,
+    color: '#666',
+  },
+  kpiContainer: {
+    paddingHorizontal: 20,
+  },
+  kpiRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 16,
+  },
+  kpiCard: {
+    width: (width - 52) / 2,
+    padding: 16,
+    borderRadius: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 4,
+  },
+  kpiValue: {
+    fontSize: 32,
+    fontWeight: '700',
+    color: '#fff',
+    marginTop: 12,
+    marginBottom: 4,
+  },
+  kpiLabel: {
+    fontSize: 14,
+    color: '#fff',
+    opacity: 0.9,
     marginBottom: 8,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  kpiChange: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  kpiChangeText: {
+    fontSize: 12,
+    color: '#fff',
+    opacity: 0.8,
+    marginLeft: 4,
+  },
+  section: {
+    paddingHorizontal: 20,
+    marginTop: 24,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  sectionTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#1a1a1a',
+    marginBottom: 16,
+  },
+  seeAllText: {
+    fontSize: 14,
+    color: '#007AFF',
+    fontWeight: '600',
+  },
+  quickActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+  },
+  actionButton: {
+    width: (width - 52) / 2,
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    padding: 20,
+    borderRadius: 12,
+    marginBottom: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  actionIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  actionText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1a1a1a',
+    textAlign: 'center',
+  },
+  activityList: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  activityItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f0f0f0',
+  },
+  activityIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  activityContent: {
+    flex: 1,
+  },
+  activityTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1a1a1a',
+    marginBottom: 2,
+  },
+  activityDescription: {
+    fontSize: 14,
+    color: '#666',
+  },
+  activityTime: {
+    alignItems: 'flex-end',
+  },
+  activityTimeText: {
+    fontSize: 12,
+    color: '#999',
+    marginBottom: 4,
   },
 });
