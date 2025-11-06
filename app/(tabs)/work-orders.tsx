@@ -371,8 +371,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   filterChipActive: {
-    backgroundColor: '#007AFF',
-    borderColor: '#007AFF',
+    backgroundColor: '#6366F1',
+    borderColor: '#6366F1',
   },
   filterChipText: {
     fontSize: 14,

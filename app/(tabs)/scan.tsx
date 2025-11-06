@@ -341,7 +341,7 @@ const styles = StyleSheet.create({
   progressText: {
     fontSize: 20,
     fontWeight: "700",
-    color: "#007AFF",
+    color: "#6366F1",
   },
   progressBarContainer: {
     height: 12,
@@ -352,7 +352,7 @@ const styles = StyleSheet.create({
   },
   progressBar: {
     height: "100%",
-    backgroundColor: "#007AFF",
+    backgroundColor: "#6366F1",
     borderRadius: 6,
   },
   progressPercentage: {
@@ -368,7 +368,7 @@ const styles = StyleSheet.create({
     width: 100,
     height: 100,
     borderRadius: 50,
-    backgroundColor: "#E3F2FD",
+    backgroundColor: "#EDE9FE",
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 16,
@@ -417,11 +417,11 @@ const styles = StyleSheet.create({
   },
   truckCab: {
     height: 40,
-    backgroundColor: "#E3F2FD",
+    backgroundColor: "#EDE9FE",
     borderTopLeftRadius: 8,
     borderTopRightRadius: 8,
     borderWidth: 2,
-    borderColor: "#007AFF",
+    borderColor: "#6366F1",
   },
   truckBody: {
     height: 320,
@@ -500,7 +500,7 @@ const styles = StyleSheet.create({
   },
   scannedRSSI: {
     fontSize: 12,
-    color: "#007AFF",
+    color: "#6366F1",
     marginTop: 4,
   },
   controlSection: {
@@ -523,10 +523,10 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   scanButtonStart: {
-    backgroundColor: "#007AFF",
+    backgroundColor: "#6366F1",
   },
   scanButtonStop: {
-    backgroundColor: "#FF3B30",
+    backgroundColor: "#EF4444",
   },
   scanButtonText: {
     fontSize: 20,

@@ -49,39 +49,39 @@ export default function DashboardScreen() {
         {/* KPI Cards */}
         <View style={styles.kpiContainer}>
           <View style={styles.kpiRow}>
-            <View style={[styles.kpiCard, { backgroundColor: '#007AFF' }]}>
+            <View style={[styles.kpiCard, { backgroundColor: '#6366F1' }]}>
               <IconSymbol name="car.fill" size={32} color="#fff" />
               <Text style={styles.kpiValue}>487</Text>
               <Text style={styles.kpiLabel}>Active Vehicles</Text>
               <View style={styles.kpiChange}>
-                <IconSymbol name="arrow.up" size={12} color="#4CD964" />
+                <IconSymbol name="arrow.up" size={12} color="#A5F3FC" />
                 <Text style={styles.kpiChangeText}>+12 this week</Text>
               </View>
             </View>
 
-            <View style={[styles.kpiCard, { backgroundColor: '#34C759' }]}>
+            <View style={[styles.kpiCard, { backgroundColor: '#10B981' }]}>
               <IconSymbol name="checkmark.seal.fill" size={32} color="#fff" />
               <Text style={styles.kpiValue}>98.5%</Text>
               <Text style={styles.kpiLabel}>Scan Success Rate</Text>
               <View style={styles.kpiChange}>
-                <IconSymbol name="arrow.up" size={12} color="#4CD964" />
+                <IconSymbol name="arrow.up" size={12} color="#A5F3FC" />
                 <Text style={styles.kpiChangeText}>+2.3% vs last month</Text>
               </View>
             </View>
           </View>
 
           <View style={styles.kpiRow}>
-            <View style={[styles.kpiCard, { backgroundColor: '#FF9500' }]}>
+            <View style={[styles.kpiCard, { backgroundColor: '#F59E0B' }]}>
               <IconSymbol name="exclamationmark.circle.fill" size={32} color="#fff" />
               <Text style={styles.kpiValue}>23</Text>
               <Text style={styles.kpiLabel}>Exceptions Today</Text>
               <View style={styles.kpiChange}>
-                <IconSymbol name="arrow.down" size={12} color="#FF3B30" />
+                <IconSymbol name="arrow.down" size={12} color="#FCA5A5" />
                 <Text style={styles.kpiChangeText}>-5 from yesterday</Text>
               </View>
             </View>
 
-            <View style={[styles.kpiCard, { backgroundColor: '#5856D6' }]}>
+            <View style={[styles.kpiCard, { backgroundColor: '#8B5CF6' }]}>
               <IconSymbol name="wrench.fill" size={32} color="#fff" />
               <Text style={styles.kpiValue}>142</Text>
               <Text style={styles.kpiLabel}>Work Orders</Text>
@@ -101,7 +101,7 @@ export default function DashboardScreen() {
               onPress={() => router.push('/scan')}
               activeOpacity={0.7}
             >
-              <View style={[styles.actionIcon, { backgroundColor: '#007AFF' }]}>
+              <View style={[styles.actionIcon, { backgroundColor: '#6366F1' }]}>
                 <IconSymbol name="qrcode.viewfinder" size={28} color="#fff" />
               </View>
               <Text style={styles.actionText}>Start Scan</Text>
@@ -111,7 +111,7 @@ export default function DashboardScreen() {
               style={styles.actionButton}
               activeOpacity={0.7}
             >
-              <View style={[styles.actionIcon, { backgroundColor: '#34C759' }]}>
+              <View style={[styles.actionIcon, { backgroundColor: '#10B981' }]}>
                 <IconSymbol name="plus.circle.fill" size={28} color="#fff" />
               </View>
               <Text style={styles.actionText}>New Work Order</Text>
@@ -121,7 +121,7 @@ export default function DashboardScreen() {
               style={styles.actionButton}
               activeOpacity={0.7}
             >
-              <View style={[styles.actionIcon, { backgroundColor: '#FF9500' }]}>
+              <View style={[styles.actionIcon, { backgroundColor: '#F59E0B' }]}>
                 <IconSymbol name="list.bullet" size={28} color="#fff" />
               </View>
               <Text style={styles.actionText}>View Exceptions</Text>
@@ -131,7 +131,7 @@ export default function DashboardScreen() {
               style={styles.actionButton}
               activeOpacity={0.7}
             >
-              <View style={[styles.actionIcon, { backgroundColor: '#5856D6' }]}>
+              <View style={[styles.actionIcon, { backgroundColor: '#8B5CF6' }]}>
                 <IconSymbol name="doc.text.fill" size={28} color="#fff" />
               </View>
               <Text style={styles.actionText}>Daily Report</Text>
@@ -152,28 +152,28 @@ export default function DashboardScreen() {
             {[
               {
                 icon: 'checkmark.circle.fill',
-                color: '#34C759',
+                color: '#10B981',
                 title: 'Scan Completed',
                 description: 'Vehicle RUH-7845 - All tires verified',
                 time: '5 min ago',
               },
               {
                 icon: 'exclamationmark.triangle.fill',
-                color: '#FF9500',
+                color: '#F59E0B',
                 title: 'Exception Detected',
                 description: 'Vehicle JED-3421 - 1 missing tire',
                 time: '23 min ago',
               },
               {
                 icon: 'wrench.fill',
-                color: '#5856D6',
+                color: '#8B5CF6',
                 title: 'Work Order Completed',
                 description: 'WO-2891 - Tire rotation on DAM-5632',
                 time: '1 hour ago',
               },
               {
                 icon: 'lock.fill',
-                color: '#FF3B30',
+                color: '#EF4444',
                 title: 'Vehicle Locked',
                 description: 'RUH-9823 - High confidence theft alert',
                 time: '2 hours ago',
@@ -345,7 +345,7 @@ const styles = StyleSheet.create({
   },
   seeAllText: {
     fontSize: 14,
-    color: '#007AFF',
+    color: '#6366F1',
     fontWeight: '600',
   },
   quickActions: {
