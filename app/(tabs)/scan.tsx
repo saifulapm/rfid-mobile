@@ -1,9 +1,10 @@
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { router } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
   Animated,
+  Keyboard,
   Platform,
   SafeAreaView,
   ScrollView,
@@ -62,6 +63,71 @@ export default function ScanScreen() {
   const [readerConnected, setReaderConnected] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
 
+  // Use ref to track the latest scannedTags for the callback
+  const scannedTagsRef = useRef<Map<number, ScannedTag>>(new Map());
+  const scannedTiresRef = useRef<number[]>([]);
+
+  // Update refs when state changes
+  useEffect(() => {
+    scannedTagsRef.current = scannedTags;
+    scannedTiresRef.current = scannedTires;
+  }, [scannedTags, scannedTires]);
+
+  // Map EPC tag to tire ID
+  const mapEpcToTireId = (epc: string): number | null => {
+    // Map your 4 RFID tags to specific tire positions
+    const epcToTireMap: { [key: string]: number } = {
+      'E20047179220682106D3010C': 1,  // Front Left Steer
+      'E20047058CB06821E67C0113': 2,  // Front Right Steer
+      'E200470502506426E47A010C': 3,  // Mid Left 1 Outer
+      'E200470XXXXXXXXXXXXXXXX': 4,  // Add your 4th tag EPC here - replace the X's
+    };
+
+    const tireId = epcToTireMap[epc] || null;
+    console.log(`Mapping EPC ${epc} to tire ${tireId}`);
+    return tireId;
+  };
+
+  const startScan = useCallback(async () => {
+    if (!readerConnected) {
+      Alert.alert("Not Connected", "RFID reader is not connected. Please restart the app.");
+      return;
+    }
+
+    try {
+      // Generate session ID
+      const newSessionId = `SCAN-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+      setSessionId(newSessionId);
+      setScannedTires([]);
+      setScannedTags(new Map());
+      setScanProgress(0);
+      setCurrentTire(null);
+
+      // Start RFID scan
+      await hopelandRFID.startScan(newSessionId);
+      setScanning(true);
+    } catch (error) {
+      console.error("Failed to start scan:", error);
+      Alert.alert("Scan Error", "Failed to start scanning");
+    }
+  }, [readerConnected]);
+
+  const stopScan = useCallback(async () => {
+    try {
+      const tagCount = await hopelandRFID.stopScan();
+      setScanning(false);
+
+      Alert.alert(
+        "Scan Complete",
+        `Scanned ${tagCount} unique tag${tagCount !== 1 ? "s" : ""}.\n${scannedTiresRef.current.length} tire${scannedTiresRef.current.length !== 1 ? "s" : ""} identified.`,
+        [{ text: "OK" }],
+      );
+    } catch (error) {
+      console.error("Failed to stop scan:", error);
+      setScanning(false);
+    }
+  }, []);
+
   // Connect to RFID reader on mount
   useEffect(() => {
     let tagSubscription: any = null;
@@ -82,13 +148,16 @@ export default function ScanScreen() {
 
     // Setup event listeners
     tagSubscription = hopelandRFID.onTagRead((event: TagReadEvent) => {
-      console.log("Tag read:", event);
+      console.log("Tag read event:", event);
 
       // Map EPC to tire position (you may need to adjust this logic based on your tag format)
       // For now, using a simple mapping - in production, you'd query your backend API
       const tireId = mapEpcToTireId(event.epc);
 
-      if (tireId && !scannedTags.has(tireId)) {
+      console.log(`Tire ID mapped: ${tireId}, already scanned: ${scannedTagsRef.current.has(tireId)}`);
+
+      if (tireId && !scannedTagsRef.current.has(tireId)) {
+        console.log(`Adding new tire ${tireId} to scanned list`);
         setCurrentTire(tireId);
         setTimeout(() => {
           setScannedTags((prev) => {
@@ -102,9 +171,11 @@ export default function ScanScreen() {
             return newMap;
           });
           setScannedTires((prev) => [...prev, tireId]);
-          setScanProgress((scannedTires.length + 1) / TIRE_POSITIONS.length * 100);
+          setScanProgress((scannedTiresRef.current.length + 1) / TIRE_POSITIONS.length * 100);
           setCurrentTire(null);
         }, 300);
+      } else {
+        console.log(`Skipping tire ${tireId} - already scanned or unmapped`);
       }
     });
 
@@ -120,7 +191,7 @@ export default function ScanScreen() {
       errorSubscription?.remove();
       hopelandRFID.disconnect().catch(console.error);
     };
-  }, []);
+  }, [startScan, stopScan]);
 
   // Pulse animation when scanning
   useEffect(() => {
@@ -144,63 +215,6 @@ export default function ScanScreen() {
       pulseAnim.setValue(1);
     }
   }, [scanning]);
-
-  // Map EPC tag to tire ID (placeholder logic - customize based on your system)
-  const mapEpcToTireId = (epc: string): number | null => {
-    // Example: Extract tire ID from EPC
-    // In production, you'd query your backend API to map EPCs to tire positions
-    // For now, using last 2 digits of EPC as tire ID
-    try {
-      const match = epc.match(/(\d{2})$/);
-      if (match) {
-        const id = parseInt(match[1], 10);
-        if (id >= 1 && id <= 22) return id;
-      }
-    } catch (error) {
-      console.error("Error parsing EPC:", error);
-    }
-    return null;
-  };
-
-  const startScan = async () => {
-    if (!readerConnected) {
-      Alert.alert("Not Connected", "RFID reader is not connected. Please restart the app.");
-      return;
-    }
-
-    try {
-      // Generate session ID
-      const newSessionId = `SCAN-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-      setSessionId(newSessionId);
-      setScannedTires([]);
-      setScannedTags(new Map());
-      setScanProgress(0);
-      setCurrentTire(null);
-
-      // Start RFID scan
-      await hopelandRFID.startScan(newSessionId);
-      setScanning(true);
-    } catch (error) {
-      console.error("Failed to start scan:", error);
-      Alert.alert("Scan Error", "Failed to start scanning");
-    }
-  };
-
-  const stopScan = async () => {
-    try {
-      const tagCount = await hopelandRFID.stopScan();
-      setScanning(false);
-
-      Alert.alert(
-        "Scan Complete",
-        `Scanned ${tagCount} unique tag${tagCount !== 1 ? "s" : ""}.\n${scannedTires.length} tire${scannedTires.length !== 1 ? "s" : ""} identified.`,
-        [{ text: "OK" }],
-      );
-    } catch (error) {
-      console.error("Failed to stop scan:", error);
-      setScanning(false);
-    }
-  };
 
   const getTireStatus = (tireId: number) => {
     if (currentTire === tireId) return "scanning";
@@ -283,7 +297,7 @@ export default function ScanScreen() {
             {scanning
               ? currentTire
                 ? `Scanning ${TIRE_POSITIONS.find((t) => t.id === currentTire)?.position}...`
-                : "Reading RFID tags..."
+                : "Scanning active..."
               : "Ready to scan"}
           </Text>
         </View>
@@ -386,7 +400,7 @@ export default function ScanScreen() {
             color="#fff"
           />
           <Text style={styles.scanButtonText}>
-            {scanning ? "Stop Scan" : readerConnected ? "Start Scan" : "Reader Not Connected"}
+            {scanning ? "End Session" : readerConnected ? "Start Session" : "Reader Not Connected"}
           </Text>
         </TouchableOpacity>
       </View>

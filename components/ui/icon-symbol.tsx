@@ -14,10 +14,22 @@ type IconSymbolName = keyof typeof MAPPING;
  * - see SF Symbols in the [SF Symbols](https://developer.apple.com/sf-symbols/) app.
  */
 const MAPPING = {
+  // Existing mappings
   'house.fill': 'home',
   'paperplane.fill': 'send',
   'chevron.left.forwardslash.chevron.right': 'code',
   'chevron.right': 'chevron-right',
+  'chevron.left': 'chevron-left',
+
+  // Tab bar icons
+  'chart.bar.fill': 'bar-chart',
+  'car.fill': 'directions-car',
+  'qrcode.viewfinder': 'qr-code-scanner',
+  'wrench.fill': 'build',
+  'person.fill': 'person',
+
+  // Scan screen icons
+  'antenna.radiowaves.left.and.right': 'wifi',
 } as IconMapping;
 
 /**

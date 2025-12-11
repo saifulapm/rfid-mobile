@@ -31,6 +31,7 @@ export interface ScanCompleteEvent {
 export interface ReaderStatus {
   connected: boolean;
   scanning: boolean;
+  reading: boolean;
   sessionId?: string;
   tagCount: number;
   version?: string;
@@ -63,7 +64,7 @@ export const hopelandRFID = {
   },
 
   /**
-   * Start RFID inventory scan
+   * Start RFID scan session (via touch screen button)
    * @param sessionId - Unique session identifier (e.g., "SCAN-20251211-123456-ABCD")
    * @returns Promise<string> - Returns the session ID
    */
@@ -75,7 +76,7 @@ export const hopelandRFID = {
   },
 
   /**
-   * Stop RFID inventory scan
+   * Stop RFID scan session (via touch screen button)
    * @returns Promise<number> - Number of unique tags scanned
    */
   stopScan: (): Promise<number> => {
@@ -83,6 +84,30 @@ export const hopelandRFID = {
       return Promise.resolve(0);
     }
     return HopelandRFID.stopScan();
+  },
+
+  /**
+   * Start reading tags (triggered automatically by hardware trigger button)
+   * Note: This is called automatically by the trigger button hardware
+   * @returns Promise<boolean>
+   */
+  startReading: (): Promise<boolean> => {
+    if (!HopelandRFID) {
+      return Promise.resolve(false);
+    }
+    return HopelandRFID.startReading();
+  },
+
+  /**
+   * Stop reading tags (triggered automatically by hardware trigger button)
+   * Note: This is called automatically by the trigger button hardware
+   * @returns Promise<boolean>
+   */
+  stopReading: (): Promise<boolean> => {
+    if (!HopelandRFID) {
+      return Promise.resolve(false);
+    }
+    return HopelandRFID.stopReading();
   },
 
   /**
@@ -94,6 +119,7 @@ export const hopelandRFID = {
       return Promise.resolve({
         connected: false,
         scanning: false,
+        reading: false,
         tagCount: 0,
       });
     }
