@@ -12,6 +12,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { hopelandRFID, type TagReadEvent } from "@/native/HopelandRFID";
 
 const TIRE_POSITIONS = [
   // Front axle
@@ -44,16 +45,86 @@ const TIRE_POSITIONS = [
   { id: 22, position: "SP4", name: "Spare 4", x: 83, y: 380 },
 ];
 
+interface ScannedTag {
+  tireId: number;
+  epc: string;
+  rssi: number;
+  timestamp: number;
+}
+
 export default function ScanScreen() {
   const [scanning, setScanning] = useState(false);
   const [scannedTires, setScannedTires] = useState<number[]>([]);
+  const [scannedTags, setScannedTags] = useState<Map<number, ScannedTag>>(new Map());
   const [currentTire, setCurrentTire] = useState<number | null>(null);
   const [scanProgress, setScanProgress] = useState(0);
   const [pulseAnim] = useState(new Animated.Value(1));
+  const [readerConnected, setReaderConnected] = useState(false);
+  const [sessionId, setSessionId] = useState<string | null>(null);
 
+  // Connect to RFID reader on mount
+  useEffect(() => {
+    let tagSubscription: any = null;
+    let errorSubscription: any = null;
+
+    const connectReader = async () => {
+      try {
+        const connected = await hopelandRFID.connect();
+        setReaderConnected(connected);
+        if (!connected) {
+          console.warn("Could not connect to RFID reader");
+        }
+      } catch (error) {
+        console.error("Failed to connect to RFID reader:", error);
+        setReaderConnected(false);
+      }
+    };
+
+    // Setup event listeners
+    tagSubscription = hopelandRFID.onTagRead((event: TagReadEvent) => {
+      console.log("Tag read:", event);
+
+      // Map EPC to tire position (you may need to adjust this logic based on your tag format)
+      // For now, using a simple mapping - in production, you'd query your backend API
+      const tireId = mapEpcToTireId(event.epc);
+
+      if (tireId && !scannedTags.has(tireId)) {
+        setCurrentTire(tireId);
+        setTimeout(() => {
+          setScannedTags((prev) => {
+            const newMap = new Map(prev);
+            newMap.set(tireId, {
+              tireId,
+              epc: event.epc,
+              rssi: event.rssi,
+              timestamp: event.timestamp,
+            });
+            return newMap;
+          });
+          setScannedTires((prev) => [...prev, tireId]);
+          setScanProgress((scannedTires.length + 1) / TIRE_POSITIONS.length * 100);
+          setCurrentTire(null);
+        }, 300);
+      }
+    });
+
+    errorSubscription = hopelandRFID.onError((error: Error) => {
+      console.error("RFID reader error:", error);
+      Alert.alert("Reader Error", error.message);
+    });
+
+    connectReader();
+
+    return () => {
+      tagSubscription?.remove();
+      errorSubscription?.remove();
+      hopelandRFID.disconnect().catch(console.error);
+    };
+  }, []);
+
+  // Pulse animation when scanning
   useEffect(() => {
     if (scanning) {
-      // Pulse animation
       Animated.loop(
         Animated.sequence([
           Animated.timing(pulseAnim, {
@@ -68,43 +139,67 @@ export default function ScanScreen() {
           }),
         ]),
       ).start();
-
-      // Simulate scanning
-      const interval = setInterval(() => {
-        if (scannedTires.length < TIRE_POSITIONS.length) {
-          const nextTire = TIRE_POSITIONS[scannedTires.length].id;
-          setCurrentTire(nextTire);
-          setTimeout(() => {
-            setScannedTires((prev) => [...prev, nextTire]);
-            setScanProgress(((scannedTires.length + 1) / TIRE_POSITIONS.length) * 100);
-            setCurrentTire(null);
-          }, 800);
-        } else {
-          setScanning(false);
-          pulseAnim.stopAnimation();
-          Alert.alert(
-            "Scan Complete",
-            "All 22 tires scanned successfully!\n\n✓ No exceptions detected",
-            [{ text: "OK", onPress: () => router.back() }],
-          );
-        }
-      }, 1500);
-
-      return () => clearInterval(interval);
+    } else {
+      pulseAnim.stopAnimation();
+      pulseAnim.setValue(1);
     }
-  }, [scanning, scannedTires]);
+  }, [scanning]);
 
-  const startScan = () => {
-    setScannedTires([]);
-    setScanProgress(0);
-    setCurrentTire(null);
-    setScanning(true);
+  // Map EPC tag to tire ID (placeholder logic - customize based on your system)
+  const mapEpcToTireId = (epc: string): number | null => {
+    // Example: Extract tire ID from EPC
+    // In production, you'd query your backend API to map EPCs to tire positions
+    // For now, using last 2 digits of EPC as tire ID
+    try {
+      const match = epc.match(/(\d{2})$/);
+      if (match) {
+        const id = parseInt(match[1], 10);
+        if (id >= 1 && id <= 22) return id;
+      }
+    } catch (error) {
+      console.error("Error parsing EPC:", error);
+    }
+    return null;
   };
 
-  const stopScan = () => {
-    setScanning(false);
-    pulseAnim.stopAnimation();
-    pulseAnim.setValue(1);
+  const startScan = async () => {
+    if (!readerConnected) {
+      Alert.alert("Not Connected", "RFID reader is not connected. Please restart the app.");
+      return;
+    }
+
+    try {
+      // Generate session ID
+      const newSessionId = `SCAN-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+      setSessionId(newSessionId);
+      setScannedTires([]);
+      setScannedTags(new Map());
+      setScanProgress(0);
+      setCurrentTire(null);
+
+      // Start RFID scan
+      await hopelandRFID.startScan(newSessionId);
+      setScanning(true);
+    } catch (error) {
+      console.error("Failed to start scan:", error);
+      Alert.alert("Scan Error", "Failed to start scanning");
+    }
+  };
+
+  const stopScan = async () => {
+    try {
+      const tagCount = await hopelandRFID.stopScan();
+      setScanning(false);
+
+      Alert.alert(
+        "Scan Complete",
+        `Scanned ${tagCount} unique tag${tagCount !== 1 ? "s" : ""}.\n${scannedTires.length} tire${scannedTires.length !== 1 ? "s" : ""} identified.`,
+        [{ text: "OK" }],
+      );
+    } catch (error) {
+      console.error("Failed to stop scan:", error);
+      setScanning(false);
+    }
   };
 
   const getTireStatus = (tireId: number) => {
@@ -136,7 +231,17 @@ export default function ScanScreen() {
         </TouchableOpacity>
         <View style={styles.headerContent}>
           <Text style={styles.headerTitle}>RFID Scanner</Text>
-          <Text style={styles.headerSubtitle}>Vehicle: RUH-7845</Text>
+          <View style={styles.headerSubtitleRow}>
+            <View
+              style={[
+                styles.connectionDot,
+                { backgroundColor: readerConnected ? "#34C759" : "#EF4444" },
+              ]}
+            />
+            <Text style={styles.headerSubtitle}>
+              {readerConnected ? "Reader Connected" : "Reader Disconnected"}
+            </Text>
+          </View>
         </View>
         <View style={{ width: 44 }} />
       </View>
@@ -232,10 +337,11 @@ export default function ScanScreen() {
         {/* Scanned Tires List */}
         {scannedTires.length > 0 && (
           <View style={styles.scannedSection}>
-            <Text style={styles.sectionTitle}>Scanned Tires</Text>
+            <Text style={styles.sectionTitle}>Scanned Tires ({scannedTires.length})</Text>
             <View style={styles.scannedList}>
               {scannedTires.slice().reverse().slice(0, 5).map((tireId) => {
                 const tire = TIRE_POSITIONS.find((t) => t.id === tireId);
+                const tagData = scannedTags.get(tireId);
                 return (
                   <View key={tireId} style={styles.scannedItem}>
                     <View style={styles.scannedIcon}>
@@ -244,11 +350,15 @@ export default function ScanScreen() {
                     <View style={styles.scannedInfo}>
                       <Text style={styles.scannedPosition}>{tire?.position}</Text>
                       <Text style={styles.scannedName}>{tire?.name}</Text>
-                      <Text style={styles.scannedTag}>EPC: E2801170{tireId.toString().padStart(4, "0")}</Text>
+                      <Text style={styles.scannedTag}>
+                        EPC: {tagData?.epc || `E2801170${tireId.toString().padStart(4, "0")}`}
+                      </Text>
                     </View>
                     <View style={styles.scannedSignal}>
                       <IconSymbol name="antenna.radiowaves.left.and.right" size={16} color="#007AFF" />
-                      <Text style={styles.scannedRSSI}>-{25 + Math.floor(Math.random() * 20)} dBm</Text>
+                      <Text style={styles.scannedRSSI}>
+                        {tagData?.rssi ? `${tagData.rssi} dBm` : "-50 dBm"}
+                      </Text>
                     </View>
                   </View>
                 );
@@ -264,9 +374,11 @@ export default function ScanScreen() {
           style={[
             styles.scanButton,
             scanning ? styles.scanButtonStop : styles.scanButtonStart,
+            !readerConnected && styles.scanButtonDisabled,
           ]}
           onPress={scanning ? stopScan : startScan}
           activeOpacity={0.8}
+          disabled={!readerConnected && !scanning}
         >
           <IconSymbol
             name={scanning ? "stop.circle.fill" : "play.circle.fill"}
@@ -274,7 +386,7 @@ export default function ScanScreen() {
             color="#fff"
           />
           <Text style={styles.scanButtonText}>
-            {scanning ? "Stop Scan" : "Start Scan"}
+            {scanning ? "Stop Scan" : readerConnected ? "Start Scan" : "Reader Not Connected"}
           </Text>
         </TouchableOpacity>
       </View>
@@ -311,10 +423,20 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: "#1a1a1a",
   },
+  headerSubtitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 4,
+  },
+  connectionDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginRight: 6,
+  },
   headerSubtitle: {
     fontSize: 14,
     color: "#666",
-    marginTop: 2,
   },
   progressSection: {
     backgroundColor: "#fff",
@@ -527,6 +649,10 @@ const styles = StyleSheet.create({
   },
   scanButtonStop: {
     backgroundColor: "#EF4444",
+  },
+  scanButtonDisabled: {
+    backgroundColor: "#999",
+    opacity: 0.6,
   },
   scanButtonText: {
     fontSize: 20,
