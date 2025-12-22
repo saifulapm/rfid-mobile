@@ -40,4 +40,24 @@ app-example
 
 # generated native folders
 /ios
-/android
+
+# Android - ignore build outputs but keep source code and SDK integrations
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/app/.cxx/
+/android/app/release/
+/android/app/debug/
+/android/local.properties
+/android/.idea/
+/android/*.iml
+/android/gradle/
+/android/gradlew
+/android/gradlew.bat
+
+# Keep these Android files for SDK integration:
+# !/android/app/src/
+# !/android/app/libs/
+# !/android/app/build.gradle
+# !/android/build.gradle
+# !/android/settings.gradle

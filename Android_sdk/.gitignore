@@ -1,0 +1,15 @@
+# Ignore build artifacts and IDE files in Android SDK example
+Example/PDAExample/.gradle/
+Example/PDAExample/.idea/
+Example/PDAExample/build/
+Example/PDAExample/app/build/
+Example/PDAExample/.cxx/
+Example/PDAExample/*.iml
+Example/PDAExample/local.properties
+Example/PDAExample/gradle/
+Example/PDAExample/gradlew
+Example/PDAExample/gradlew.bat
+
+# Keep the SDK libraries and documentation
+!libs/
+!Doc/
