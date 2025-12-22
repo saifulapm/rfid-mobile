@@ -14,3 +14,7 @@ local.properties
 
 # Bundle artifacts
 *.jsbundle
+
+# Debug keystore (do not commit)
+app/debug.keystore
+debug.keystore
