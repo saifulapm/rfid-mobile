@@ -81,4 +81,9 @@ export const workOrderService = {
     });
     return response;
   },
+
+  async updateWorkOrder(woId: string, data: Partial<WorkOrder>) {
+    const response: any = await apiClient.put(`/mobile/v1/work-orders/${woId}`, data);
+    return response;
+  },
 };

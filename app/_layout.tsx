@@ -5,6 +5,9 @@ import 'react-native-reanimated';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { AuthProvider } from '@/contexts/AuthContext';
+import { ScanResultsProvider } from '@/contexts/ScanResultsContext';
+import { DataCacheProvider } from '@/contexts/DataCacheContext';
+import { ThemeProvider as AppThemeProvider } from '@/contexts/ThemeContext';
 
 export const unstable_settings = {
   initialRouteName: 'login',
@@ -15,14 +18,30 @@ export default function RootLayout() {
 
   return (
     <AuthProvider>
-      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-        <Stack initialRouteName="login">
-          <Stack.Screen name="login" options={{ headerShown: false }} />
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="notifications" options={{ headerShown: false }} />
-        </Stack>
-        <StatusBar style="auto" />
-      </ThemeProvider>
+      <AppThemeProvider>
+        <DataCacheProvider>
+          <ScanResultsProvider>
+            <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+              <Stack initialRouteName="login">
+                <Stack.Screen name="login" options={{ headerShown: false }} />
+                <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                <Stack.Screen name="notifications" options={{ headerShown: false }} />
+                <Stack.Screen name="scan-results" options={{ headerShown: false }} />
+                <Stack.Screen name="edit-profile" options={{ headerShown: false }} />
+                <Stack.Screen name="change-password" options={{ headerShown: false }} />
+                <Stack.Screen name="rfid-settings" options={{ headerShown: false }} />
+                <Stack.Screen name="theme-settings" options={{ headerShown: false }} />
+                <Stack.Screen name="help-center" options={{ headerShown: false }} />
+                <Stack.Screen name="terms-privacy" options={{ headerShown: false }} />
+                <Stack.Screen name="work-order-details" options={{ headerShown: false }} />
+                <Stack.Screen name="work-order-complete" options={{ headerShown: false }} />
+                <Stack.Screen name="work-order-edit" options={{ headerShown: false }} />
+              </Stack>
+              <StatusBar style="auto" />
+            </ThemeProvider>
+          </ScanResultsProvider>
+        </DataCacheProvider>
+      </AppThemeProvider>
     </AuthProvider>
   );
 }

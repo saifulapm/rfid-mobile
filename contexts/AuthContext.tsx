@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect, ReactNode } from
 import { useRouter, useSegments } from 'expo-router';
 import { authService, UserProfile } from '@/services/auth.service';
 import { storage } from '@/utils/storage';
-import { api } from '@/services/api';
+import { api, apiClient } from '@/services/api';
 
 interface AuthContextType {
   user: UserProfile | null;
@@ -40,11 +40,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const inAuthGroup = segments[0] === '(tabs)';
+    const currentRoute = segments[segments.length - 1];
+
+    // Allow these routes for authenticated users
+    const allowedRoutes = [
+      'notifications',
+      'scan-results',
+      'edit-profile',
+      'change-password',
+      'rfid-settings',
+      'theme-settings',
+      'help-center',
+      'terms-privacy',
+      'work-order-details',
+      'work-order-complete',
+      'work-order-edit',
+    ];
+    const isAllowedRoute = allowedRoutes.includes(currentRoute || '');
 
     if (!isLoading) {
       if (!isAuthenticated && inAuthGroup) {
         router.replace('/login');
-      } else if (isAuthenticated && !inAuthGroup) {
+      } else if (isAuthenticated && !inAuthGroup && !isAllowedRoute) {
         router.replace('/(tabs)');
       }
     }
@@ -94,9 +111,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshUser = async () => {
     try {
-      const userData = await authService.getCurrentUser();
-      if (userData) {
-        setUser(userData);
+      // Force fetch from API (bypass cache)
+      const response: any = await apiClient.get('/mobile/v1/auth/user');
+      if (response.user) {
+        await storage.setUserData(response.user);
+        setUser(response.user);
       }
     } catch (error) {
       console.error('Error refreshing user:', error);

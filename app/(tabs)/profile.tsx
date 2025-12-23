@@ -1,6 +1,7 @@
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { useAuth } from "@/contexts/AuthContext";
 import { dashboardService, UserStats } from "@/services/dashboard.service";
+import { router } from "expo-router";
 import React, { useEffect, useState, useCallback } from "react";
 import {
   Alert,
@@ -128,13 +129,6 @@ export default function ProfileScreen() {
             <View style={styles.statCard}>
               <Text style={styles.statValue}>{userStats.work_orders_completed}</Text>
               <Text style={styles.statLabel}>Work Orders</Text>
-              {userStats.exceptions_found > 0 && (
-                <View style={styles.statChange}>
-                  <Text style={[styles.statChangeText, { color: '#FF9500' }]}>
-                    {userStats.exceptions_found} exceptions
-                  </Text>
-                </View>
-              )}
             </View>
           </View>
         )}
@@ -143,7 +137,7 @@ export default function ProfileScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Account</Text>
           <View style={styles.menuContainer}>
-            <TouchableOpacity style={styles.menuItem}>
+            <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/edit-profile')}>
               <View style={styles.menuIconContainer}>
                 <IconSymbol name="person.circle.fill" size={24} color="#007AFF" />
               </View>
@@ -154,7 +148,7 @@ export default function ProfileScreen() {
               <IconSymbol name="chevron.right" size={20} color="#999" />
             </TouchableOpacity>
 
-            <TouchableOpacity style={styles.menuItem}>
+            <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/change-password')}>
               <View style={styles.menuIconContainer}>
                 <IconSymbol name="lock.fill" size={24} color="#5856D6" />
               </View>
@@ -164,21 +158,6 @@ export default function ProfileScreen() {
               </View>
               <IconSymbol name="chevron.right" size={20} color="#999" />
             </TouchableOpacity>
-
-            <TouchableOpacity style={styles.menuItem}>
-              <View style={styles.menuIconContainer}>
-                <IconSymbol name="bell.fill" size={24} color="#FF9500" />
-              </View>
-              <View style={styles.menuContent}>
-                <Text style={styles.menuLabel}>Notifications</Text>
-                <Text style={styles.menuDescription}>Manage alert preferences</Text>
-              </View>
-              <View style={styles.switchContainer}>
-                <View style={styles.switchOn}>
-                  <View style={styles.switchThumb} />
-                </View>
-              </View>
-            </TouchableOpacity>
           </View>
         </View>
 
@@ -186,39 +165,13 @@ export default function ProfileScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>App Settings</Text>
           <View style={styles.menuContainer}>
-            <TouchableOpacity style={styles.menuItem}>
+            <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/rfid-settings')}>
               <View style={styles.menuIconContainer}>
                 <IconSymbol name="antenna.radiowaves.left.and.right" size={24} color="#34C759" />
               </View>
               <View style={styles.menuContent}>
                 <Text style={styles.menuLabel}>RFID Scanner Settings</Text>
                 <Text style={styles.menuDescription}>Configure scanner options</Text>
-              </View>
-              <IconSymbol name="chevron.right" size={20} color="#999" />
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.menuItem}>
-              <View style={styles.menuIconContainer}>
-                <IconSymbol name="icloud.fill" size={24} color="#007AFF" />
-              </View>
-              <View style={styles.menuContent}>
-                <Text style={styles.menuLabel}>Offline Mode</Text>
-                <Text style={styles.menuDescription}>Sync when connected</Text>
-              </View>
-              <View style={styles.switchContainer}>
-                <View style={styles.switchOn}>
-                  <View style={styles.switchThumb} />
-                </View>
-              </View>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.menuItem}>
-              <View style={styles.menuIconContainer}>
-                <IconSymbol name="paintbrush.fill" size={24} color="#FF2D55" />
-              </View>
-              <View style={styles.menuContent}>
-                <Text style={styles.menuLabel}>Theme</Text>
-                <Text style={styles.menuDescription}>Light mode</Text>
               </View>
               <IconSymbol name="chevron.right" size={20} color="#999" />
             </TouchableOpacity>
@@ -229,7 +182,7 @@ export default function ProfileScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Support</Text>
           <View style={styles.menuContainer}>
-            <TouchableOpacity style={styles.menuItem}>
+            <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/help-center')}>
               <View style={styles.menuIconContainer}>
                 <IconSymbol name="questionmark.circle.fill" size={24} color="#5856D6" />
               </View>
@@ -240,18 +193,7 @@ export default function ProfileScreen() {
               <IconSymbol name="chevron.right" size={20} color="#999" />
             </TouchableOpacity>
 
-            <TouchableOpacity style={styles.menuItem}>
-              <View style={styles.menuIconContainer}>
-                <IconSymbol name="info.circle.fill" size={24} color="#007AFF" />
-              </View>
-              <View style={styles.menuContent}>
-                <Text style={styles.menuLabel}>About</Text>
-                <Text style={styles.menuDescription}>Version 1.0.0</Text>
-              </View>
-              <IconSymbol name="chevron.right" size={20} color="#999" />
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.menuItem}>
+            <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/terms-privacy')}>
               <View style={styles.menuIconContainer}>
                 <IconSymbol name="doc.text.fill" size={24} color="#999" />
               </View>
@@ -365,15 +307,16 @@ const styles = StyleSheet.create({
   statCard: {
     flex: 1,
     backgroundColor: "#fff",
-    padding: 16,
+    padding: 12,
     borderRadius: 12,
     alignItems: "center",
+    justifyContent: "center",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 8,
     elevation: 2,
-    minHeight: 110,
+    height: 95,
   },
   statValue: {
     fontSize: 24,
@@ -446,29 +389,6 @@ const styles = StyleSheet.create({
   menuDescription: {
     fontSize: 13,
     color: "#666",
-  },
-  switchContainer: {
-    marginLeft: 8,
-  },
-  switchOn: {
-    width: 51,
-    height: 31,
-    borderRadius: 15.5,
-    backgroundColor: "#34C759",
-    justifyContent: "center",
-    paddingHorizontal: 2,
-  },
-  switchThumb: {
-    width: 27,
-    height: 27,
-    borderRadius: 13.5,
-    backgroundColor: "#fff",
-    alignSelf: "flex-end",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 2,
-    elevation: 2,
   },
   logoutButton: {
     flexDirection: "row",

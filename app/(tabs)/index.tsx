@@ -5,14 +5,15 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  SafeAreaView,
   Dimensions,
   RefreshControl,
   ActivityIndicator,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { router } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
+import { useDataCache } from '@/contexts/DataCacheContext';
 import { dashboardService, DashboardStats, RecentActivity, DashboardAlert } from '@/services/dashboard.service';
 import { notificationService } from '@/services/notification.service';
 
@@ -20,6 +21,7 @@ const { width } = Dimensions.get('window');
 
 export default function DashboardScreen() {
   const { user, isAuthenticated } = useAuth();
+  const { getCachedData, setCachedData, isCacheValid } = useDataCache();
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [alerts, setAlerts] = useState<DashboardAlert[]>([]);
   const [activities, setActivities] = useState<RecentActivity[]>([]);
@@ -29,12 +31,32 @@ export default function DashboardScreen() {
 
   useEffect(() => {
     if (isAuthenticated) {
-      loadDashboardData();
+      loadDashboardData(false);
     }
   }, [isAuthenticated]);
 
-  const loadDashboardData = async () => {
+  const loadDashboardData = async (forceRefresh: boolean = false) => {
     if (!isAuthenticated) return;
+
+    // Check cache first (2 minutes cache)
+    const CACHE_DURATION = 2 * 60 * 1000;
+    if (!forceRefresh && isCacheValid('dashboard', CACHE_DURATION)) {
+      const cached = getCachedData<{
+        stats: DashboardStats;
+        alerts: DashboardAlert[];
+        activities: RecentActivity[];
+        unreadCount: number;
+      }>('dashboard');
+
+      if (cached?.data) {
+        setStats(cached.data.stats);
+        setAlerts(cached.data.alerts);
+        setActivities(cached.data.activities);
+        setUnreadCount(cached.data.unreadCount);
+        setIsLoading(false);
+        return;
+      }
+    }
 
     try {
       // Load data with individual error handling to prevent one failure from breaking everything
@@ -75,6 +97,16 @@ export default function DashboardScreen() {
         console.error('Error loading notifications:', notificationData.reason);
         setUnreadCount(0);
       }
+
+      // Save to cache
+      if (statsData.status === 'fulfilled') {
+        setCachedData('dashboard', {
+          stats: statsData.value,
+          alerts: alertsData.status === 'fulfilled' ? alertsData.value : [],
+          activities: activitiesData.status === 'fulfilled' ? activitiesData.value : [],
+          unreadCount: notificationData.status === 'fulfilled' ? notificationData.value.unread_count : 0,
+        });
+      }
     } catch (error) {
       console.error('Error loading dashboard:', error);
     } finally {
@@ -84,13 +116,13 @@ export default function DashboardScreen() {
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await loadDashboardData();
+    await loadDashboardData(true); // Force refresh
     setRefreshing(false);
   }, []);
 
   if (isLoading) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={['top']}>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color="#6366F1" />
           <Text style={styles.loadingText}>Loading dashboard...</Text>
@@ -100,7 +132,7 @@ export default function DashboardScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#6366F1" />}
@@ -359,18 +391,20 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.15,
     shadowRadius: 12,
     elevation: 4,
+    minHeight: 120,
   },
   kpiValue: {
-    fontSize: 32,
+    fontSize: 28,
     fontWeight: '700',
     color: '#fff',
-    marginTop: 12,
+    marginTop: 8,
     marginBottom: 4,
   },
   kpiLabel: {
-    fontSize: 14,
+    fontSize: 12,
     color: '#fff',
-    opacity: 0.9,
+    opacity: 0.95,
+    lineHeight: 16,
   },
   section: {
     paddingHorizontal: 20,

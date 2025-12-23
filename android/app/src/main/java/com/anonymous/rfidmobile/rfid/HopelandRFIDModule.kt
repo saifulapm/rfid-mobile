@@ -18,6 +18,11 @@ class HopelandRFIDModule(reactContext: ReactApplicationContext)
     companion object {
         @JvmStatic
         var isSessionActive = false  // Shared state: Session started via touch screen
+
+        // Tag type setting (6C = EPC Gen2, 6B = ISO 18000-6B)
+        // This determines which SDK methods to use for reading
+        @JvmStatic
+        var tagType = "6C"  // Default to 6C (most common)
     }
 
     private var isConnected = false
@@ -200,10 +205,17 @@ class HopelandRFIDModule(reactContext: ReactApplicationContext)
      * Called by SDK when a tag is read
      */
     override fun OutPutEPC(model: EPCModel?) {
-        if (model == null) return
+        if (model == null) {
+            android.util.Log.w("HopelandRFID", "OutPutEPC: model is null")
+            return
+        }
 
         val epc = model._EPC ?: return
-        android.util.Log.d("HopelandRFID", "Tag received: $epc")
+        val tid = model._TID
+        val rssi = model._RSSI?.toInt() ?: -99
+
+        android.util.Log.d("HopelandRFID", "Tag received - EPC: $epc, TID: '$tid', RSSI: $rssi")
+
         val now = System.currentTimeMillis()
 
         // Debounce: Only process if enough time has passed since last read of this tag
@@ -221,8 +233,8 @@ class HopelandRFIDModule(reactContext: ReactApplicationContext)
         // Send tag read event to React Native
         sendTagReadEvent(
             epc = epc,
-            tid = model._TID,
-            rssi = model._RSSI?.toInt() ?: -99
+            tid = tid,
+            rssi = rssi
         )
     }
 
@@ -239,15 +251,18 @@ class HopelandRFIDModule(reactContext: ReactApplicationContext)
             }
 
             // Use GetEPC_TID to read both EPC and TID (confirmed from SDK example)
+            android.util.Log.i("HopelandRFID", "*** BUILD v2024-12-23 *** Calling GetEPC_TID to read both EPC and TID")
             val result = UHFReader._Tag6C.GetEPC_TID(1, 1)
             if (result >= 0) {
                 isReading = true
-                android.util.Log.i("HopelandRFID", "Started reading with TID enabled")
+                android.util.Log.i("HopelandRFID", "✓ Reading started successfully with TID enabled. Result code: $result")
                 promise.resolve(true)
             } else {
+                android.util.Log.e("HopelandRFID", "✗ Failed to start reading. Error code: $result")
                 promise.reject("START_READING_FAILED", "Failed to start reading. Error code: $result")
             }
         } catch (e: Exception) {
+            android.util.Log.e("HopelandRFID", "Exception in startReading: ${e.message}", e)
             promise.reject("ERROR", "Start reading error: ${e.message}", e)
         }
     }
@@ -260,6 +275,179 @@ class HopelandRFIDModule(reactContext: ReactApplicationContext)
             promise.resolve(true)
         } catch (e: Exception) {
             promise.reject("ERROR", "Stop reading error: ${e.message}", e)
+        }
+    }
+
+    /**
+     * Set RFID antenna power
+     * @param power Power level (0-33 dBm)
+     */
+    @ReactMethod
+    fun setPower(power: Int, promise: Promise) {
+        try {
+            if (!isConnected) {
+                promise.reject("NOT_CONNECTED", "Reader not connected")
+                return
+            }
+
+            // Validate power range (0-33)
+            if (power < 0 || power > 33) {
+                promise.reject("INVALID_POWER", "Power must be between 0 and 33 dBm")
+                return
+            }
+
+            // antCount: 1 for single antenna, 2 for dual antenna
+            val antCount = 1
+            val result = UHFReader._Config.SetANTPowerParam(antCount, power)
+
+            if (result == 0) {
+                android.util.Log.i("HopelandRFID", "Power set to $power dBm")
+                promise.resolve(true)
+            } else {
+                android.util.Log.e("HopelandRFID", "Failed to set power. Error code: $result")
+                promise.reject("SET_POWER_FAILED", "Failed to set power. Error code: $result")
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("HopelandRFID", "Error setting power: ${e.message}", e)
+            promise.reject("ERROR", "Error setting power: ${e.message}", e)
+        }
+    }
+
+    /**
+     * Get current RFID antenna power
+     */
+    @ReactMethod
+    fun getPower(promise: Promise) {
+        try {
+            if (!isConnected) {
+                promise.reject("NOT_CONNECTED", "Reader not connected")
+                return
+            }
+
+            val power = UHFReader._Config.GetANTPowerParam()
+            if (power != -1) {
+                android.util.Log.d("HopelandRFID", "Current power: $power dBm")
+                promise.resolve(power)
+            } else {
+                android.util.Log.e("HopelandRFID", "Failed to get power")
+                promise.reject("GET_POWER_FAILED", "Failed to get power")
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("HopelandRFID", "Error getting power: ${e.message}", e)
+            promise.reject("ERROR", "Error getting power: ${e.message}", e)
+        }
+    }
+
+    /**
+     * Set RFID frequency band
+     * @param frequencyIndex Frequency index (0=US, 1=EU, 2=China, 3=Korea, 4=Japan)
+     */
+    @ReactMethod
+    fun setFrequency(frequencyIndex: Int, promise: Promise) {
+        try {
+            if (!isConnected) {
+                promise.reject("NOT_CONNECTED", "Reader not connected")
+                return
+            }
+
+            // Validate frequency index (0-4)
+            if (frequencyIndex < 0 || frequencyIndex > 4) {
+                promise.reject("INVALID_FREQUENCY", "Frequency index must be between 0 and 4")
+                return
+            }
+
+            val result = UHFReader._Config.SetFrequency(frequencyIndex)
+
+            if (result == 0) {
+                val freqNames = arrayOf("US (902-928 MHz)", "EU (865-868 MHz)", "China (920-925 MHz)", "Korea (917-923 MHz)", "Japan (916-921 MHz)")
+                android.util.Log.i("HopelandRFID", "Frequency set to ${freqNames[frequencyIndex]}")
+                promise.resolve(true)
+            } else {
+                android.util.Log.e("HopelandRFID", "Failed to set frequency. Error code: $result")
+                promise.reject("SET_FREQUENCY_FAILED", "Failed to set frequency. Error code: $result")
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("HopelandRFID", "Error setting frequency: ${e.message}", e)
+            promise.reject("ERROR", "Error setting frequency: ${e.message}", e)
+        }
+    }
+
+    /**
+     * Get current RFID frequency band
+     */
+    @ReactMethod
+    fun getFrequency(promise: Promise) {
+        try {
+            if (!isConnected) {
+                promise.reject("NOT_CONNECTED", "Reader not connected")
+                return
+            }
+
+            val frequency = UHFReader._Config.GetFrequency()
+            android.util.Log.d("HopelandRFID", "Current frequency index: $frequency")
+            promise.resolve(frequency)
+        } catch (e: Exception) {
+            android.util.Log.e("HopelandRFID", "Error getting frequency: ${e.message}", e)
+            promise.reject("ERROR", "Error getting frequency: ${e.message}", e)
+        }
+    }
+
+    /**
+     * Apply RFID settings (power, frequency, tag type)
+     * Call this after connecting to apply saved settings
+     */
+    @ReactMethod
+    fun applySettings(power: Int, frequencyIndex: Int, tagType: String, promise: Promise) {
+        try {
+            if (!isConnected) {
+                promise.reject("NOT_CONNECTED", "Reader not connected")
+                return
+            }
+
+            var success = true
+            val errors = mutableListOf<String>()
+
+            // Apply frequency setting FIRST (SDK requires frequency before power)
+            val freqResult = UHFReader._Config.SetFrequency(frequencyIndex)
+            if (freqResult == 0) {
+                android.util.Log.i("HopelandRFID", "✓ Frequency set to index $frequencyIndex")
+            } else {
+                success = false
+                errors.add("Failed to set frequency")
+                android.util.Log.e("HopelandRFID", "✗ Failed to set frequency. Error: $freqResult")
+            }
+
+            // Apply power setting AFTER frequency
+            val antCount = 1
+            val powerResult = UHFReader._Config.SetANTPowerParam(antCount, power)
+            if (powerResult == 0) {
+                android.util.Log.i("HopelandRFID", "✓ Power set to $power dBm")
+            } else {
+                success = false
+                errors.add("Failed to set power")
+                android.util.Log.e("HopelandRFID", "✗ Failed to set power. Error: $powerResult")
+            }
+
+            // Apply tag type setting
+            // Note: Tag type determines which SDK methods to call (6C vs 6B)
+            // Currently only 6C (EPC Gen2) is fully supported
+            try {
+                HopelandRFIDModule.tagType = tagType
+                android.util.Log.i("HopelandRFID", "✓ Tag type set to $tagType")
+            } catch (e: Exception) {
+                success = false
+                errors.add("Failed to set tag type")
+                android.util.Log.e("HopelandRFID", "✗ Failed to set tag type: ${e.message}")
+            }
+
+            if (success) {
+                promise.resolve(true)
+            } else {
+                promise.reject("APPLY_SETTINGS_FAILED", "Some settings failed: ${errors.joinToString(", ")}")
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("HopelandRFID", "Error applying settings: ${e.message}", e)
+            promise.reject("ERROR", "Error applying settings: ${e.message}", e)
         }
     }
 }

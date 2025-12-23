@@ -1,25 +1,26 @@
 import { IconSymbol } from "@/components/ui/icon-symbol";
+import { useAuth } from "@/contexts/AuthContext";
+import { useScanResults } from "@/contexts/ScanResultsContext";
+import { hopelandRFID, type TagReadEvent } from "@/native/HopelandRFID";
+import { CompleteScanResponse, scanService, ScanSession, TagRead } from "@/services/scan.service";
+import { Vehicle, vehicleService } from "@/services/vehicle.service";
+import { applyRFIDSettings } from "@/utils/rfid-settings";
 import { router } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   Animated,
   Keyboard,
-  Modal,
   Platform,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
-  ActivityIndicator,
 } from "react-native";
-import { hopelandRFID, type TagReadEvent } from "@/native/HopelandRFID";
-import { useAuth } from "@/contexts/AuthContext";
-import { scanService, TagRead, CompleteScanResponse, ScanSession } from "@/services/scan.service";
-import { vehicleService, Vehicle } from "@/services/vehicle.service";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 interface TirePosition {
   id: number;
@@ -39,18 +40,23 @@ interface ScannedTag {
 
 export default function ScanScreen() {
   const { isAuthenticated, user } = useAuth();
+  const { setResults } = useScanResults();
+  const insets = useSafeAreaInsets();
   const [scanning, setScanning] = useState(false);
+  const [isStarting, setIsStarting] = useState(false);
+  const [isStopping, setIsStopping] = useState(false);
   const [scannedTires, setScannedTires] = useState<string[]>([]);
   const [scannedTags, setScannedTags] = useState<Map<string, ScannedTag>>(new Map());
   const [currentTire, setCurrentTire] = useState<string | null>(null);
   const [scanProgress, setScanProgress] = useState(0);
   const [pulseAnim] = useState(new Animated.Value(1));
   const [readerConnected, setReaderConnected] = useState(false);
+  const [connectingReader, setConnectingReader] = useState(true);
   const [sessionId, setSessionId] = useState<string | null>(null);
 
   // Vehicle selection
   const [selectedVehicle, setSelectedVehicle] = useState<Vehicle | null>(null);
-  const [vehicleSearch, setVehicleSearch] = useState('');
+  const [vehicleSearch, setVehicleSearch] = useState("");
   const [searchResults, setSearchResults] = useState<Vehicle[]>([]);
   const [searching, setSearching] = useState(false);
   const [showResults, setShowResults] = useState(false);
@@ -62,8 +68,6 @@ export default function ScanScreen() {
 
   // Session results
   const [scanComplete, setScanComplete] = useState(false);
-  const [scanResults, setScanResults] = useState<CompleteScanResponse | null>(null);
-  const [showResultsModal, setShowResultsModal] = useState(false);
 
   // Use ref to track the latest scannedTags for the callback
   const scannedTagsRef = useRef<Map<string, ScannedTag>>(new Map());
@@ -96,7 +100,7 @@ export default function ScanScreen() {
         setSearchResults(response.data);
         setShowResults(true);
       } catch (error) {
-        console.error('Error searching vehicles:', error);
+        console.error("Error searching vehicles:", error);
       } finally {
         setSearching(false);
       }
@@ -118,7 +122,7 @@ export default function ScanScreen() {
           await scanService.submitTagReads(sessionId, tagsToSubmit);
           console.log(`Submitted ${tagsToSubmit.length} tag reads to API`);
         } catch (error) {
-          console.error('Error submitting tag reads:', error);
+          console.error("Error submitting tag reads:", error);
           // Re-add failed tags to pending
           pendingTagReadsRef.current.push(...tagsToSubmit);
         }
@@ -142,18 +146,18 @@ export default function ScanScreen() {
     }, {} as Record<string, any[]>);
 
     const axleKeys = Object.keys(axles).sort((a, b) => {
-      const [typeA, numA] = a.split('_');
-      const [typeB, numB] = b.split('_');
-      const order = { 'steer': 0, 'drive': 1, 'trailer': 2, 'spare': 3 };
-      return (order[typeA as keyof typeof order] || 0) - (order[typeB as keyof typeof order] || 0) ||
-             parseInt(numA) - parseInt(numB);
+      const [typeA, numA] = a.split("_");
+      const [typeB, numB] = b.split("_");
+      const order = { "steer": 0, "drive": 1, "trailer": 2, "spare": 3 };
+      return (order[typeA as keyof typeof order] || 0) - (order[typeB as keyof typeof order] || 0)
+        || parseInt(numA) - parseInt(numB);
     });
 
     // Calculate positions
     let yOffset = 50;
     axleKeys.forEach((axleKey) => {
       const axleTires = axles[axleKey].sort((a, b) => a.display_order - b.display_order);
-      const isSpare = axleKey.includes('spare');
+      const isSpare = axleKey.includes("spare");
 
       axleTires.forEach((tire, index) => {
         const totalTires = axleTires.length;
@@ -162,12 +166,12 @@ export default function ScanScreen() {
         if (totalTires === 1) {
           xPos = 50; // Center
         } else if (totalTires === 2) {
-          xPos = tire.side === 'L' ? 28 : 72;
+          xPos = tire.side === "L" ? 28 : 72;
         } else if (totalTires === 4) {
-          if (tire.side === 'L') {
-            xPos = tire.dual_position === 'outer' ? 20 : 32;
+          if (tire.side === "L") {
+            xPos = tire.dual_position === "outer" ? 20 : 32;
           } else {
-            xPos = tire.dual_position === 'inner' ? 68 : 80;
+            xPos = tire.dual_position === "inner" ? 68 : 80;
           }
         } else {
           xPos = 20 + (index * (60 / (totalTires - 1)));
@@ -176,7 +180,7 @@ export default function ScanScreen() {
         positions.push({
           id: id++,
           position: tire.position_code,
-          name: `${tire.axle_type} ${tire.side} ${tire.dual_position || ''}`.trim(),
+          name: `${tire.axle_type} ${tire.side} ${tire.dual_position || ""}`.trim(),
           x: xPos,
           y: isSpare ? 380 : yOffset,
         });
@@ -192,7 +196,7 @@ export default function ScanScreen() {
 
   const selectVehicle = (vehicle: Vehicle) => {
     setSelectedVehicle(vehicle);
-    setVehicleSearch('');
+    setVehicleSearch("");
     setSearchResults([]);
     setShowResults(false);
     Keyboard.dismiss();
@@ -209,6 +213,7 @@ export default function ScanScreen() {
       return;
     }
 
+    setIsStarting(true);
     try {
       // Validate depot_id
       const depotId = selectedVehicle.depot?.depot_id || user?.depot_id;
@@ -221,7 +226,7 @@ export default function ScanScreen() {
       const session = await scanService.startScanSession({
         vehicle_id: selectedVehicle.vehicle_id,
         depot_id: depotId,
-        scan_type: 'routine',
+        scan_type: "routine",
       });
 
       setSessionId(session.session_id);
@@ -232,7 +237,7 @@ export default function ScanScreen() {
         const layout = generateTireLayout(session.expected_positions);
         setTirePositions(layout);
       } else {
-        console.warn('No expected_positions returned from API');
+        console.warn("No expected_positions returned from API");
       }
 
       setScannedTires([]);
@@ -240,8 +245,6 @@ export default function ScanScreen() {
       setScanProgress(0);
       setCurrentTire(null);
       setScanComplete(false);
-      setScanResults(null);
-      setShowResultsModal(false);
       pendingTagReadsRef.current = [];
       scannedEPCsRef.current = new Set();
 
@@ -251,12 +254,15 @@ export default function ScanScreen() {
     } catch (error: any) {
       console.error("Failed to start scan:", error);
       Alert.alert("Scan Error", error.message || "Failed to start scanning");
+    } finally {
+      setIsStarting(false);
     }
   }, [readerConnected, selectedVehicle, user]);
 
   const stopScan = useCallback(async () => {
     if (!sessionId) return;
 
+    setIsStopping(true);
     try {
       const tagCount = await hopelandRFID.stopScan();
       setScanning(false);
@@ -269,17 +275,28 @@ export default function ScanScreen() {
 
       // Complete scan session
       const results = await scanService.completeScanSession(sessionId);
-      setScanResults(results);
-      setScanComplete(true);
 
-      // Show results modal
-      setShowResultsModal(true);
+      // Store results in context
+      setResults(results, selectedVehicle?.vehicle_id || "");
+
+      // Navigate to results screen
+      router.push("/scan-results");
+
+      // Reset state for next scan
+      setScanComplete(false);
+      setSelectedVehicle(null);
+      setSessionId(null);
+      setScannedTires([]);
+      setScannedTags(new Map());
+      setScanProgress(0);
     } catch (error: any) {
       console.error("Failed to stop scan:", error);
       Alert.alert("Error", error.message || "Failed to complete scan session");
       setScanning(false);
+    } finally {
+      setIsStopping(false);
     }
-  }, [sessionId]);
+  }, [sessionId, selectedVehicle, router]);
 
   // Connect to RFID reader on mount
   useEffect(() => {
@@ -287,15 +304,28 @@ export default function ScanScreen() {
     let errorSubscription: any = null;
 
     const connectReader = async () => {
+      setConnectingReader(true);
       try {
         const connected = await hopelandRFID.connect();
         setReaderConnected(connected);
-        if (!connected) {
+
+        if (connected) {
+          // Apply saved RFID settings after successful connection
+          console.log("Applying saved RFID settings...");
+          const applied = await applyRFIDSettings();
+          if (applied) {
+            console.log("✓ RFID settings applied successfully");
+          } else {
+            console.warn("⚠ Failed to apply some RFID settings, using defaults");
+          }
+        } else {
           console.warn("Could not connect to RFID reader");
         }
       } catch (error) {
         console.error("Failed to connect to RFID reader:", error);
         setReaderConnected(false);
+      } finally {
+        setConnectingReader(false);
       }
     };
 
@@ -427,7 +457,7 @@ export default function ScanScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top"]}>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
@@ -436,15 +466,26 @@ export default function ScanScreen() {
         <View style={styles.headerContent}>
           <Text style={styles.headerTitle}>RFID Scanner</Text>
           <View style={styles.headerSubtitleRow}>
-            <View
-              style={[
-                styles.connectionDot,
-                { backgroundColor: readerConnected ? "#34C759" : "#EF4444" },
-              ]}
-            />
-            <Text style={styles.headerSubtitle}>
-              {readerConnected ? "Reader Connected" : "Reader Disconnected"}
-            </Text>
+            {connectingReader
+              ? (
+                <>
+                  <ActivityIndicator size="small" color="#6366F1" style={{ marginRight: 6 }} />
+                  <Text style={styles.headerSubtitle}>Connecting...</Text>
+                </>
+              )
+              : (
+                <>
+                  <View
+                    style={[
+                      styles.connectionDot,
+                      { backgroundColor: readerConnected ? "#34C759" : "#EF4444" },
+                    ]}
+                  />
+                  <Text style={styles.headerSubtitle}>
+                    {readerConnected ? "Reader Connected" : "Reader Disconnected"}
+                  </Text>
+                </>
+              )}
           </View>
         </View>
         <View style={{ width: 44 }} />
@@ -455,59 +496,61 @@ export default function ScanScreen() {
         {!scanning && !scanComplete && (
           <View style={styles.vehicleSelectSection}>
             <Text style={styles.sectionTitle}>Select Vehicle</Text>
-            {selectedVehicle ? (
-              <View style={styles.selectedVehicleCard}>
-                <View style={styles.selectedVehicleInfo}>
-                  <IconSymbol name="car.fill" size={24} color="#6366F1" />
-                  <View style={{ flex: 1, marginLeft: 12 }}>
-                    <Text style={styles.selectedVehicleId}>{selectedVehicle.vehicle_id}</Text>
-                    <Text style={styles.selectedVehiclePlate}>{selectedVehicle.license_plate}</Text>
-                    <Text style={styles.selectedVehicleType}>
-                      {selectedVehicle.vehicle_type} - {selectedVehicle.expected_tire_count} tires
-                    </Text>
+            {selectedVehicle
+              ? (
+                <View style={styles.selectedVehicleCard}>
+                  <View style={styles.selectedVehicleInfo}>
+                    <IconSymbol name="car.fill" size={24} color="#6366F1" />
+                    <View style={{ flex: 1, marginLeft: 12 }}>
+                      <Text style={styles.selectedVehicleId}>{selectedVehicle.vehicle_id}</Text>
+                      <Text style={styles.selectedVehiclePlate}>{selectedVehicle.license_plate}</Text>
+                      <Text style={styles.selectedVehicleType}>
+                        {selectedVehicle.vehicle_type} - {selectedVehicle.expected_tire_count} tires
+                      </Text>
+                    </View>
                   </View>
+                  <TouchableOpacity onPress={() => setSelectedVehicle(null)} style={styles.changeButton}>
+                    <Text style={styles.changeButtonText}>Change</Text>
+                  </TouchableOpacity>
                 </View>
-                <TouchableOpacity onPress={() => setSelectedVehicle(null)} style={styles.changeButton}>
-                  <Text style={styles.changeButtonText}>Change</Text>
-                </TouchableOpacity>
-              </View>
-            ) : (
-              <View>
-                <View style={styles.searchBar}>
-                  <IconSymbol name="magnifyingglass" size={20} color="#999" />
-                  <TextInput
-                    style={styles.searchInput}
-                    placeholder="Search by license plate..."
-                    placeholderTextColor="#999"
-                    value={vehicleSearch}
-                    onChangeText={setVehicleSearch}
-                    onFocus={() => setShowResults(true)}
-                  />
-                  {searching && <ActivityIndicator size="small" color="#6366F1" />}
-                </View>
-                {showResults && searchResults.length > 0 && (
-                  <View style={styles.searchResults}>
-                    {searchResults.map((vehicle) => (
-                      <TouchableOpacity
-                        key={vehicle.vehicle_id}
-                        style={styles.searchResultItem}
-                        onPress={() => selectVehicle(vehicle)}
-                      >
-                        <IconSymbol name="car.fill" size={20} color="#666" />
-                        <View style={{ flex: 1, marginLeft: 12 }}>
-                          <Text style={styles.resultId}>{vehicle.vehicle_id}</Text>
-                          <Text style={styles.resultPlate}>{vehicle.license_plate}</Text>
-                          <Text style={styles.resultType}>
-                            {vehicle.vehicle_type} - {vehicle.expected_tire_count} tires
-                          </Text>
-                        </View>
-                        <IconSymbol name="chevron.right" size={20} color="#999" />
-                      </TouchableOpacity>
-                    ))}
+              )
+              : (
+                <View>
+                  <View style={styles.searchBar}>
+                    <IconSymbol name="magnifyingglass" size={20} color="#999" />
+                    <TextInput
+                      style={styles.searchInput}
+                      placeholder="Search by license plate..."
+                      placeholderTextColor="#999"
+                      value={vehicleSearch}
+                      onChangeText={setVehicleSearch}
+                      onFocus={() => setShowResults(true)}
+                    />
+                    {searching && <ActivityIndicator size="small" color="#6366F1" />}
                   </View>
-                )}
-              </View>
-            )}
+                  {showResults && searchResults.length > 0 && (
+                    <View style={styles.searchResults}>
+                      {searchResults.map((vehicle) => (
+                        <TouchableOpacity
+                          key={vehicle.vehicle_id}
+                          style={styles.searchResultItem}
+                          onPress={() => selectVehicle(vehicle)}
+                        >
+                          <IconSymbol name="car.fill" size={20} color="#666" />
+                          <View style={{ flex: 1, marginLeft: 12 }}>
+                            <Text style={styles.resultId}>{vehicle.vehicle_id}</Text>
+                            <Text style={styles.resultPlate}>{vehicle.license_plate}</Text>
+                            <Text style={styles.resultType}>
+                              {vehicle.vehicle_type} - {vehicle.expected_tire_count} tires
+                            </Text>
+                          </View>
+                          <IconSymbol name="chevron.right" size={20} color="#999" />
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  )}
+                </View>
+              )}
           </View>
         )}
 
@@ -613,7 +656,11 @@ export default function ScanScreen() {
             <View style={styles.metricsCard}>
               <View style={styles.metricRow}>
                 <Text style={styles.metricLabel}>Success Rate:</Text>
-                <Text style={[styles.metricValue, { color: scanResults.metrics.read_success_rate >= 95 ? '#34C759' : '#FF9500' }]}>
+                <Text
+                  style={[styles.metricValue, {
+                    color: scanResults.metrics.read_success_rate >= 95 ? "#34C759" : "#FF9500",
+                  }]}
+                >
                   {scanResults.metrics.read_success_rate}%
                 </Text>
               </View>
@@ -623,7 +670,7 @@ export default function ScanScreen() {
               </View>
               <View style={styles.metricRow}>
                 <Text style={styles.metricLabel}>Exceptions:</Text>
-                <Text style={[styles.metricValue, { color: scanResults.exceptions?.length ? '#FF3B30' : '#34C759' }]}>
+                <Text style={[styles.metricValue, { color: scanResults.exceptions?.length ? "#FF3B30" : "#34C759" }]}>
                   {scanResults.exceptions?.length || 0}
                 </Text>
               </View>
@@ -646,7 +693,7 @@ export default function ScanScreen() {
                     </View>
                     <View style={styles.scannedInfo}>
                       <Text style={styles.scannedPosition}>{positionCode}</Text>
-                      <Text style={styles.scannedName}>{tire?.name || 'Position'}</Text>
+                      <Text style={styles.scannedName}>{tire?.name || "Position"}</Text>
                       <Text style={styles.scannedTag}>
                         EPC: {tagData?.epc?.substring(0, 16)}...
                       </Text>
@@ -671,259 +718,40 @@ export default function ScanScreen() {
       </ScrollView>
 
       {/* Scan Control Button */}
-      <View style={styles.controlSection}>
+      <View style={[styles.controlSection, { paddingBottom: 14 }]}>
         <TouchableOpacity
           style={[
             styles.scanButton,
             scanning ? styles.scanButtonStop : styles.scanButtonStart,
-            (!readerConnected || (!selectedVehicle && !scanning)) && styles.scanButtonDisabled,
+            (!readerConnected || (!selectedVehicle && !scanning) || isStarting || isStopping)
+            && styles.scanButtonDisabled,
           ]}
           onPress={scanning ? stopScan : startScan}
           activeOpacity={0.8}
-          disabled={!readerConnected || (!selectedVehicle && !scanning)}
+          disabled={!readerConnected || (!selectedVehicle && !scanning) || isStarting || isStopping}
         >
-          <IconSymbol
-            name={scanning ? "stop.circle.fill" : "play.circle.fill"}
-            size={32}
-            color="#fff"
-          />
+          {(isStarting || isStopping) ? <ActivityIndicator size="small" color="#fff" /> : (
+            <IconSymbol
+              name={scanning ? "stop.circle.fill" : "play.circle.fill"}
+              size={32}
+              color="#fff"
+            />
+          )}
           <Text style={styles.scanButtonText}>
-            {scanning
+            {isStarting
+              ? "Starting..."
+              : isStopping
+              ? "Ending Session..."
+              : scanning
               ? "End Session"
               : !readerConnected
-                ? "Reader Not Connected"
-                : !selectedVehicle
-                  ? "Select Vehicle First"
-                  : "Start Session"
-            }
+              ? "Reader Not Connected"
+              : !selectedVehicle
+              ? "Select Vehicle First"
+              : "Start Session"}
           </Text>
         </TouchableOpacity>
       </View>
-
-      {/* Scan Results Modal */}
-      <Modal
-        visible={showResultsModal}
-        animationType="slide"
-        presentationStyle="pageSheet"
-        onRequestClose={() => setShowResultsModal(false)}
-      >
-        <SafeAreaView style={styles.modalContainer}>
-          {/* Modal Header */}
-          <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>Scan Results</Text>
-            <TouchableOpacity onPress={() => setShowResultsModal(false)} style={styles.modalCloseButton}>
-              <IconSymbol name="xmark.circle.fill" size={28} color="#666" />
-            </TouchableOpacity>
-          </View>
-
-          <ScrollView style={styles.modalContent} showsVerticalScrollIndicator={false}>
-            {scanResults && (
-              <>
-                {/* Success Banner */}
-                <View style={[
-                  styles.successBanner,
-                  { backgroundColor: scanResults.metrics.read_success_rate >= 95 ? '#D1FAE5' : '#FEF3C7' }
-                ]}>
-                  <IconSymbol
-                    name={scanResults.metrics.read_success_rate >= 95 ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"}
-                    size={48}
-                    color={scanResults.metrics.read_success_rate >= 95 ? "#10B981" : "#F59E0B"}
-                  />
-                  <Text style={[
-                    styles.successTitle,
-                    { color: scanResults.metrics.read_success_rate >= 95 ? "#10B981" : "#F59E0B" }
-                  ]}>
-                    {scanResults.metrics.read_success_rate >= 95 ? 'Scan Complete!' : 'Scan Complete with Issues'}
-                  </Text>
-                  <Text style={styles.successSubtitle}>
-                    {scanResults.metrics.actual_read_count}/{scanResults.metrics.expected_tire_count} tires scanned
-                  </Text>
-                </View>
-
-                {/* Metrics */}
-                <View style={styles.modalSection}>
-                  <Text style={styles.modalSectionTitle}>Scan Metrics</Text>
-                  <View style={styles.metricsGrid}>
-                    <View style={styles.metricCard}>
-                      <Text style={styles.metricCardLabel}>Success Rate</Text>
-                      <Text style={[
-                        styles.metricCardValue,
-                        { color: scanResults.metrics.read_success_rate >= 95 ? '#10B981' : '#F59E0B' }
-                      ]}>
-                        {scanResults.metrics.read_success_rate}%
-                      </Text>
-                    </View>
-                    <View style={styles.metricCard}>
-                      <Text style={styles.metricCardLabel}>Duration</Text>
-                      <Text style={styles.metricCardValue}>
-                        {scanResults.metrics.scan_duration_seconds}s
-                      </Text>
-                    </View>
-                    <View style={styles.metricCard}>
-                      <Text style={styles.metricCardLabel}>Confidence</Text>
-                      <Text style={styles.metricCardValue}>
-                        {scanResults.metrics.confidence_level || 'N/A'}
-                      </Text>
-                    </View>
-                  </View>
-                </View>
-
-                {/* Exceptions */}
-                {scanResults.exceptions && scanResults.exceptions.length > 0 && (
-                  <View style={styles.modalSection}>
-                    <Text style={styles.modalSectionTitle}>
-                      Exceptions ({scanResults.exceptions.length})
-                    </Text>
-                    {scanResults.exceptions.map((exception) => (
-                      <View key={exception.exception_id} style={styles.exceptionCard}>
-                        <View style={styles.exceptionHeader}>
-                          <IconSymbol
-                            name="exclamationmark.triangle.fill"
-                            size={20}
-                            color="#F59E0B"
-                          />
-                          <Text style={styles.exceptionType}>
-                            {exception.exception_type.replace('_', ' ').toUpperCase()}
-                          </Text>
-                          <View style={[
-                            styles.exceptionBadge,
-                            { backgroundColor: exception.alert_status === 'active' ? '#FEE2E2' : '#E5E7EB' }
-                          ]}>
-                            <Text style={[
-                              styles.exceptionBadgeText,
-                              { color: exception.alert_status === 'active' ? '#DC2626' : '#6B7280' }
-                            ]}>
-                              {exception.alert_status}
-                            </Text>
-                          </View>
-                        </View>
-                        <Text style={styles.exceptionPosition}>Position: {exception.position_code}</Text>
-                        {exception.expected_epc && (
-                          <Text style={styles.exceptionDetail}>Expected: {exception.expected_epc}</Text>
-                        )}
-                        {exception.actual_epc && (
-                          <Text style={styles.exceptionDetail}>Actual: {exception.actual_epc}</Text>
-                        )}
-                        <View style={styles.confidenceRow}>
-                          <Text style={styles.confidenceLabel}>Confidence:</Text>
-                          <Text style={[
-                            styles.confidenceValue,
-                            { color: exception.confidence_level === 'high' ? '#10B981' : '#F59E0B' }
-                          ]}>
-                            {exception.confidence_level} ({exception.confidence_score}%)
-                          </Text>
-                        </View>
-                      </View>
-                    ))}
-                  </View>
-                )}
-
-                {/* Alerts */}
-                {scanResults.alerts && scanResults.alerts.length > 0 && (
-                  <View style={styles.modalSection}>
-                    <Text style={styles.modalSectionTitle}>
-                      Alerts ({scanResults.alerts.length})
-                    </Text>
-                    {scanResults.alerts.map((alert) => (
-                      <View key={alert.notification_id} style={styles.alertCard}>
-                        <View style={styles.alertHeader}>
-                          <IconSymbol
-                            name="bell.fill"
-                            size={20}
-                            color={alert.severity === 'high' ? '#DC2626' : alert.severity === 'medium' ? '#F59E0B' : '#3B82F6'}
-                          />
-                          <Text style={styles.alertTitle}>{alert.title}</Text>
-                        </View>
-                        <Text style={styles.alertMessage}>{alert.message}</Text>
-                        <View style={styles.alertFooter}>
-                          <View style={[
-                            styles.severityBadge,
-                            {
-                              backgroundColor:
-                                alert.severity === 'high' ? '#FEE2E2' :
-                                alert.severity === 'medium' ? '#FEF3C7' : '#DBEAFE'
-                            }
-                          ]}>
-                            <Text style={[
-                              styles.severityText,
-                              {
-                                color:
-                                  alert.severity === 'high' ? '#DC2626' :
-                                  alert.severity === 'medium' ? '#F59E0B' : '#3B82F6'
-                              }
-                            ]}>
-                              {alert.severity.toUpperCase()}
-                            </Text>
-                          </View>
-                        </View>
-                      </View>
-                    ))}
-                  </View>
-                )}
-
-                {/* Work Orders */}
-                {scanResults.work_orders && scanResults.work_orders.length > 0 && (
-                  <View style={styles.modalSection}>
-                    <Text style={styles.modalSectionTitle}>
-                      Work Orders Created ({scanResults.work_orders.length})
-                    </Text>
-                    {scanResults.work_orders.map((wo) => (
-                      <View key={wo.wo_id} style={styles.workOrderCard}>
-                        <View style={styles.workOrderHeader}>
-                          <IconSymbol name="wrench.fill" size={20} color="#6366F1" />
-                          <Text style={styles.workOrderType}>{wo.work_type}</Text>
-                          <View style={[
-                            styles.priorityBadge,
-                            {
-                              backgroundColor:
-                                wo.priority === 'high' ? '#FEE2E2' :
-                                wo.priority === 'medium' ? '#FEF3C7' : '#E0E7FF'
-                            }
-                          ]}>
-                            <Text style={[
-                              styles.priorityText,
-                              {
-                                color:
-                                  wo.priority === 'high' ? '#DC2626' :
-                                  wo.priority === 'medium' ? '#F59E0B' : '#6366F1'
-                              }
-                            ]}>
-                              {wo.priority.toUpperCase()}
-                            </Text>
-                          </View>
-                        </View>
-                        <Text style={styles.workOrderDescription}>{wo.description}</Text>
-                        <Text style={styles.workOrderId}>ID: {wo.wo_id}</Text>
-                      </View>
-                    ))}
-                  </View>
-                )}
-              </>
-            )}
-          </ScrollView>
-
-          {/* Modal Actions */}
-          <View style={styles.modalActions}>
-            <TouchableOpacity
-              style={styles.modalActionButton}
-              onPress={() => {
-                setShowResultsModal(false);
-                setSelectedVehicle(null);
-                setScanComplete(false);
-                setScanResults(null);
-              }}
-            >
-              <Text style={styles.modalActionButtonText}>New Scan</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.modalActionButton, styles.modalActionButtonPrimary]}
-              onPress={() => setShowResultsModal(false)}
-            >
-              <Text style={[styles.modalActionButtonText, styles.modalActionButtonTextPrimary]}>Close</Text>
-            </TouchableOpacity>
-          </View>
-        </SafeAreaView>
-      </Modal>
     </SafeAreaView>
   );
 }
@@ -1288,8 +1116,9 @@ const styles = StyleSheet.create({
     fontFamily: Platform.OS === "ios" ? "Courier" : "monospace",
   },
   controlSection: {
-    padding: 16,
-    paddingBottom: Platform.OS === "ios" ? 32 : 16,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 0,
     backgroundColor: "#fff",
     borderTopWidth: 1,
     borderTopColor: "#f0f0f0",

@@ -88,14 +88,14 @@ class MainActivity : ReactActivity() {
           try {
               if (!isKeyDown) {
                   isKeyDown = true
-                  Log.d("MainActivity", "Calling UHFReader._Tag6C.GetEPC(1, 1)")
-                  // Start inventory scan directly using UHF SDK
-                  val result = UHFReader._Tag6C.GetEPC(1, 1)
-                  Log.d("MainActivity", "GetEPC result: $result")
+                  Log.d("MainActivity", "*** BUILD 2024-12-23 v2 *** Calling GetEPC_TID to read both EPC and TID")
+                  // Start inventory scan with TID enabled
+                  val result = UHFReader._Tag6C.GetEPC_TID(1, 1)
+                  Log.d("MainActivity", "GetEPC_TID result: $result")
                   if (result >= 0) {
-                      Log.d("MainActivity", "Started reading tags successfully")
+                      Log.d("MainActivity", "✓ Started reading tags successfully with TID enabled")
                   } else {
-                      Log.e("MainActivity", "Failed to start reading: error code $result")
+                      Log.e("MainActivity", "✗ Failed to start reading: error code $result")
                   }
               } else {
                   Log.d("MainActivity", "Ignoring key down, already pressed")

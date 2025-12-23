@@ -5,12 +5,13 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  SafeAreaView,
   FlatList,
   RefreshControl,
   ActivityIndicator,
   Alert,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { useAuth } from '@/contexts/AuthContext';
 import { workOrderService, WorkOrder } from '@/services/workorder.service';
@@ -175,6 +176,7 @@ export default function WorkOrdersScreen() {
     <TouchableOpacity
       style={styles.workOrderCard}
       activeOpacity={0.7}
+      onPress={() => router.push(`/work-order-details?wo_id=${order.wo_id}`)}
     >
       <View style={styles.cardHeader}>
         <View style={styles.cardHeaderLeft}>
@@ -186,7 +188,7 @@ export default function WorkOrdersScreen() {
           >
             <IconSymbol
               name={getTypeIcon(order.work_type) as any}
-              size={24}
+              size={20}
               color={getStatusColor(order.status)}
             />
           </View>
@@ -210,7 +212,7 @@ export default function WorkOrdersScreen() {
       <View style={styles.cardBody}>
         {order.vehicle && (
           <View style={styles.infoRow}>
-            <IconSymbol name="car.fill" size={16} color="#666" />
+            <IconSymbol name="car.fill" size={14} color="#666" />
             <Text style={styles.infoText}>
               Vehicle: {order.vehicle.license_plate}
             </Text>
@@ -218,7 +220,7 @@ export default function WorkOrdersScreen() {
         )}
         {order.depot && (
           <View style={styles.infoRow}>
-            <IconSymbol name="location.fill" size={16} color="#666" />
+            <IconSymbol name="location.fill" size={14} color="#666" />
             <Text style={styles.infoText}>{order.depot.depot_name}</Text>
           </View>
         )}
@@ -238,7 +240,7 @@ export default function WorkOrdersScreen() {
           >
             <IconSymbol
               name={getStatusIcon(order.status) as any}
-              size={14}
+              size={12}
               color={getStatusColor(order.status)}
             />
             <Text
@@ -254,7 +256,7 @@ export default function WorkOrdersScreen() {
         </View>
         {order.scheduled_date && (
           <View style={styles.timeContainer}>
-            <IconSymbol name="clock.fill" size={14} color="#999" />
+            <IconSymbol name="clock.fill" size={12} color="#999" />
             <Text style={styles.timeText}>
               {new Date(order.scheduled_date).toLocaleDateString()}
             </Text>
@@ -268,7 +270,7 @@ export default function WorkOrdersScreen() {
           onPress={() => handleStartWork(order.wo_id)}
         >
           <Text style={styles.actionButtonText}>Start Work</Text>
-          <IconSymbol name="play.fill" size={16} color="#fff" />
+          <IconSymbol name="play.fill" size={14} color="#fff" />
         </TouchableOpacity>
       )}
 
@@ -278,7 +280,7 @@ export default function WorkOrdersScreen() {
           onPress={() => handleCompleteWork(order.wo_id)}
         >
           <Text style={styles.actionButtonText}>Complete</Text>
-          <IconSymbol name="checkmark" size={16} color="#fff" />
+          <IconSymbol name="checkmark" size={14} color="#fff" />
         </TouchableOpacity>
       )}
     </TouchableOpacity>
@@ -363,7 +365,7 @@ export default function WorkOrdersScreen() {
 
   if (isLoading) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={['top']}>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color="#6366F1" />
           <Text style={styles.loadingText}>Loading work orders...</Text>
@@ -373,7 +375,7 @@ export default function WorkOrdersScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <FlatList
         data={filteredWorkOrders}
         renderItem={renderWorkOrderCard}
@@ -424,14 +426,14 @@ const styles = StyleSheet.create({
     paddingBottom: 80,
   },
   header: {
-    padding: 20,
-    paddingTop: 10,
+    padding: 16,
+    paddingTop: 12,
   },
   headerTitle: {
-    fontSize: 32,
+    fontSize: 26,
     fontWeight: '700',
     color: '#1a1a1a',
-    marginBottom: 12,
+    marginBottom: 10,
   },
   statsRow: {
     flexDirection: 'row',
@@ -441,18 +443,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FFF3CD',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 6,
+    gap: 4,
   },
   statLabel: {
-    fontSize: 14,
+    fontSize: 12,
     color: '#666',
     fontWeight: '500',
   },
   statValue: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '700',
   },
   filterContainer: {
@@ -466,20 +468,20 @@ const styles = StyleSheet.create({
   filterChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 6,
-    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 14,
     backgroundColor: '#fff',
     borderWidth: 1,
     borderColor: '#ddd',
-    gap: 8,
+    gap: 6,
   },
   filterChipActive: {
     backgroundColor: '#6366F1',
     borderColor: '#6366F1',
   },
   filterChipText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '600',
     color: '#666',
   },
@@ -508,9 +510,9 @@ const styles = StyleSheet.create({
   workOrderCard: {
     backgroundColor: '#fff',
     borderRadius: 12,
-    padding: 16,
-    marginBottom: 12,
-    marginHorizontal: 20,
+    padding: 14,
+    marginBottom: 10,
+    marginHorizontal: 16,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
@@ -521,65 +523,65 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: 12,
+    marginBottom: 10,
   },
   cardHeaderLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
     flex: 1,
   },
   typeIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     justifyContent: 'center',
     alignItems: 'center',
   },
   orderId: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '700',
     color: '#1a1a1a',
   },
   orderType: {
-    fontSize: 14,
+    fontSize: 13,
     color: '#666',
     marginTop: 2,
   },
   priorityBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 5,
   },
   priorityText: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '700',
     color: '#fff',
   },
   cardBody: {
-    marginBottom: 12,
-    gap: 8,
+    marginBottom: 10,
+    gap: 6,
   },
   infoRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
   infoText: {
-    fontSize: 14,
+    fontSize: 13,
     color: '#666',
     flex: 1,
   },
   cardDescription: {
     backgroundColor: '#f8f9fa',
-    padding: 12,
+    padding: 10,
     borderRadius: 8,
-    marginBottom: 12,
+    marginBottom: 10,
   },
   descriptionText: {
-    fontSize: 14,
+    fontSize: 13,
     color: '#1a1a1a',
-    lineHeight: 20,
+    lineHeight: 18,
   },
   cardFooter: {
     flexDirection: 'row',
@@ -593,13 +595,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 6,
-    gap: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 5,
+    gap: 5,
   },
   statusText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
   },
   timeContainer: {
@@ -616,23 +618,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#007AFF',
-    marginTop: 12,
-    paddingVertical: 12,
+    marginTop: 10,
+    paddingVertical: 10,
     borderRadius: 8,
-    gap: 8,
+    gap: 6,
   },
   actionButtonText: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '600',
     color: '#fff',
   },
   fab: {
     position: 'absolute',
-    right: 20,
-    bottom: 20,
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    right: 16,
+    bottom: 16,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     backgroundColor: '#007AFF',
     justifyContent: 'center',
     alignItems: 'center',
@@ -648,14 +650,14 @@ const styles = StyleSheet.create({
     paddingVertical: 60,
   },
   emptyText: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '600',
     color: '#666',
-    marginTop: 16,
+    marginTop: 12,
   },
   emptySubtext: {
-    fontSize: 14,
+    fontSize: 13,
     color: '#999',
-    marginTop: 8,
+    marginTop: 6,
   },
 });
