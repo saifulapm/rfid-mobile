@@ -238,9 +238,11 @@ class HopelandRFIDModule(reactContext: ReactApplicationContext)
                 return
             }
 
-            val result = UHFReader._Tag6C.GetEPC(1, 1)
+            // Use GetEPC_TID to read both EPC and TID (confirmed from SDK example)
+            val result = UHFReader._Tag6C.GetEPC_TID(1, 1)
             if (result >= 0) {
                 isReading = true
+                android.util.Log.i("HopelandRFID", "Started reading with TID enabled")
                 promise.resolve(true)
             } else {
                 promise.reject("START_READING_FAILED", "Failed to start reading. Error code: $result")

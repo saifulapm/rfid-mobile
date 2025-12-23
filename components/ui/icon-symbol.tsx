@@ -28,8 +28,57 @@ const MAPPING = {
   'wrench.fill': 'build',
   'person.fill': 'person',
 
-  // Scan screen icons
+  // Login screen icons
   'antenna.radiowaves.left.and.right': 'wifi',
+  'envelope.fill': 'email',
+  'lock.fill': 'lock',
+  'arrow.right': 'arrow-forward',
+  'person.circle.fill': 'account-circle',
+  'eye.fill': 'visibility',
+  'eye.slash.fill': 'visibility-off',
+
+  // Notification icons
+  'bell.fill': 'notifications',
+  'bell.slash.fill': 'notifications-off',
+  'clock.fill': 'access-time',
+
+  // Dashboard icons
+  'exclamationmark.triangle.fill': 'warning',
+  'arrow.up': 'arrow-upward',
+  'arrow.down': 'arrow-downward',
+  'arrow.down.circle.fill': 'arrow-circle-down',
+  'checkmark.seal.fill': 'verified',
+  'exclamationmark.circle.fill': 'error',
+  'plus.circle.fill': 'add-circle',
+  'list.bullet': 'list',
+  'doc.text.fill': 'description',
+
+  // Scan screen icons
+  'checkmark': 'check',
+  'checkmark.circle.fill': 'check-circle',
+
+  // Vehicle screen icons
+  'magnifyingglass': 'search',
+  'xmark.circle.fill': 'cancel',
+  'exclamationmark': 'priority-high',
+  'location.fill': 'location-on',
+  'circle.grid.3x3.fill': 'grid-view',
+
+  // Work order icons
+  'mappin.circle.fill': 'place',
+  'play.fill': 'play-arrow',
+  'plus': 'add',
+  'gear': 'settings',
+  'arrow.triangle.2.circlepath': 'sync',
+  'arrow.clockwise.circle.fill': 'refresh',
+  'gauge': 'speed',
+
+  // Profile screen icons
+  'icloud.fill': 'cloud',
+  'paintbrush.fill': 'palette',
+  'questionmark.circle.fill': 'help',
+  'info.circle.fill': 'info',
+  'arrow.right.square.fill': 'logout',
 } as IconMapping;
 
 /**

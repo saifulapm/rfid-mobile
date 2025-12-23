@@ -1,9 +1,48 @@
 import { IconSymbol } from "@/components/ui/icon-symbol";
-import { router } from "expo-router";
-import React from "react";
-import { Alert, SafeAreaView, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useAuth } from "@/contexts/AuthContext";
+import { dashboardService, UserStats } from "@/services/dashboard.service";
+import React, { useEffect, useState, useCallback } from "react";
+import {
+  Alert,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+  RefreshControl,
+  ActivityIndicator,
+} from "react-native";
 
 export default function ProfileScreen() {
+  const { user, logout, isAuthenticated } = useAuth();
+  const [userStats, setUserStats] = useState<UserStats | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      loadUserStats();
+    }
+  }, [isAuthenticated]);
+
+  const loadUserStats = async () => {
+    try {
+      const stats = await dashboardService.getUserStats();
+      setUserStats(stats);
+    } catch (error) {
+      console.error('Error loading user stats:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await loadUserStats();
+    setRefreshing(false);
+  }, []);
+
   const handleLogout = () => {
     Alert.alert(
       "Logout",
@@ -13,54 +52,92 @@ export default function ProfileScreen() {
         {
           text: "Logout",
           style: "destructive",
-          onPress: () => router.replace("/login"),
+          onPress: async () => {
+            try {
+              await logout();
+            } catch (error) {
+              console.error('Logout error:', error);
+            }
+          },
         },
       ],
     );
   };
 
+  // Generate avatar initials from user name
+  const getAvatarInitials = () => {
+    if (!user?.name) return '?';
+    const names = user.name.split(' ');
+    if (names.length >= 2) {
+      return `${names[0][0]}${names[1][0]}`.toUpperCase();
+    }
+    return user.name.substring(0, 2).toUpperCase();
+  };
+
+  if (isLoading) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#6366F1" />
+          <Text style={styles.loadingText}>Loading profile...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor="#6366F1"
+          />
+        }
+      >
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.avatarContainer}>
             <View style={styles.avatar}>
-              <Text style={styles.avatarText}>AA</Text>
+              <Text style={styles.avatarText}>{getAvatarInitials()}</Text>
             </View>
             <View style={styles.statusDot} />
           </View>
-          <Text style={styles.userName}>Ahmed Al-Hassan</Text>
-          <Text style={styles.userRole}>Technician</Text>
-          <Text style={styles.userDepot}>Riyadh Central Depot</Text>
+          <Text style={styles.userName}>{user?.name || 'User'}</Text>
+          {user?.certification_level && (
+            <Text style={styles.userRole}>{user.certification_level}</Text>
+          )}
+          {user?.email && (
+            <Text style={styles.userDepot}>{user.email}</Text>
+          )}
         </View>
 
         {/* Stats Cards */}
-        <View style={styles.statsContainer}>
-          <View style={styles.statCard}>
-            <Text style={styles.statValue}>142</Text>
-            <Text style={styles.statLabel}>Scans Completed</Text>
-            <View style={styles.statChange}>
-              <IconSymbol name="arrow.up" size={12} color="#34C759" />
-              <Text style={styles.statChangeText}>+23 this week</Text>
+        {userStats && (
+          <View style={styles.statsContainer}>
+            <View style={styles.statCard}>
+              <Text style={styles.statValue}>{userStats.scans_completed}</Text>
+              <Text style={styles.statLabel}>Scans Completed</Text>
+            </View>
+            <View style={styles.statCard}>
+              <Text style={styles.statValue}>{userStats.success_rate}%</Text>
+              <Text style={styles.statLabel}>Success Rate</Text>
+            </View>
+            <View style={styles.statCard}>
+              <Text style={styles.statValue}>{userStats.work_orders_completed}</Text>
+              <Text style={styles.statLabel}>Work Orders</Text>
+              {userStats.exceptions_found > 0 && (
+                <View style={styles.statChange}>
+                  <Text style={[styles.statChangeText, { color: '#FF9500' }]}>
+                    {userStats.exceptions_found} exceptions
+                  </Text>
+                </View>
+              )}
             </View>
           </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statValue}>98.5%</Text>
-            <Text style={styles.statLabel}>Success Rate</Text>
-            <View style={styles.statChange}>
-              <IconSymbol name="arrow.up" size={12} color="#34C759" />
-              <Text style={styles.statChangeText}>+2.1%</Text>
-            </View>
-          </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statValue}>37</Text>
-            <Text style={styles.statLabel}>Work Orders</Text>
-            <View style={styles.statChange}>
-              <Text style={styles.statChangeText}>5 pending</Text>
-            </View>
-          </View>
-        </View>
+        )}
 
         {/* Quick Actions */}
         <View style={styles.section}>
@@ -214,6 +291,16 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: "#f8f9fa",
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingText: {
+    marginTop: 12,
+    fontSize: 16,
+    color: '#666',
   },
   header: {
     alignItems: "center",

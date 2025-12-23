@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,100 +7,176 @@ import {
   TouchableOpacity,
   SafeAreaView,
   Dimensions,
+  RefreshControl,
+  ActivityIndicator,
 } from 'react-native';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { router } from 'expo-router';
+import { useAuth } from '@/contexts/AuthContext';
+import { dashboardService, DashboardStats, RecentActivity, DashboardAlert } from '@/services/dashboard.service';
+import { notificationService } from '@/services/notification.service';
 
 const { width } = Dimensions.get('window');
 
 export default function DashboardScreen() {
+  const { user, isAuthenticated } = useAuth();
+  const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [alerts, setAlerts] = useState<DashboardAlert[]>([]);
+  const [activities, setActivities] = useState<RecentActivity[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [isLoading, setIsLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      loadDashboardData();
+    }
+  }, [isAuthenticated]);
+
+  const loadDashboardData = async () => {
+    if (!isAuthenticated) return;
+
+    try {
+      // Load data with individual error handling to prevent one failure from breaking everything
+      const [statsData, alertsData, activitiesData, notificationData] = await Promise.allSettled([
+        dashboardService.getStats(),
+        dashboardService.getAlerts(),
+        dashboardService.getRecentActivity(4),
+        notificationService.getNotifications({ status: 'new' }),
+      ]);
+
+      // Set stats if successful
+      if (statsData.status === 'fulfilled') {
+        setStats(statsData.value);
+      } else {
+        console.error('Error loading stats:', statsData.reason);
+      }
+
+      // Set alerts if successful
+      if (alertsData.status === 'fulfilled') {
+        setAlerts(alertsData.value);
+      } else {
+        console.error('Error loading alerts:', alertsData.reason);
+        setAlerts([]);
+      }
+
+      // Set activities if successful
+      if (activitiesData.status === 'fulfilled') {
+        setActivities(activitiesData.value);
+      } else {
+        console.error('Error loading activities:', activitiesData.reason);
+        setActivities([]);
+      }
+
+      // Set notifications if successful
+      if (notificationData.status === 'fulfilled') {
+        setUnreadCount(notificationData.value.unread_count);
+      } else {
+        console.error('Error loading notifications:', notificationData.reason);
+        setUnreadCount(0);
+      }
+    } catch (error) {
+      console.error('Error loading dashboard:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await loadDashboardData();
+    setRefreshing(false);
+  }, []);
+
+  if (isLoading) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#6366F1" />
+          <Text style={styles.loadingText}>Loading dashboard...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#6366F1" />}
+      >
         {/* Header */}
         <View style={styles.header}>
           <View>
             <Text style={styles.greeting}>Welcome back,</Text>
-            <Text style={styles.userName}>Ahmed Al-Hassan</Text>
+            <Text style={styles.userName}>{user?.name || 'User'}</Text>
           </View>
-          <TouchableOpacity
-            style={styles.notificationButton}
-            onPress={() => router.push('/notifications')}
-          >
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>3</Text>
-            </View>
+          <TouchableOpacity style={styles.notificationButton} onPress={() => router.push('/notifications')}>
+            {unreadCount > 0 && (
+              <View style={styles.badge}>
+                <Text style={styles.badgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
+              </View>
+            )}
             <IconSymbol name="bell.fill" size={24} color="#1a1a1a" />
           </TouchableOpacity>
         </View>
 
         {/* Alert Banner */}
-        <TouchableOpacity style={styles.alertBanner} activeOpacity={0.8}>
-          <View style={styles.alertIcon}>
-            <IconSymbol name="exclamationmark.triangle.fill" size={24} color="#ff3b30" />
-          </View>
-          <View style={styles.alertContent}>
-            <Text style={styles.alertTitle}>3 High Priority Alerts</Text>
-            <Text style={styles.alertDescription}>Potential tire theft detected</Text>
-          </View>
-          <IconSymbol name="chevron.right" size={20} color="#666" />
-        </TouchableOpacity>
+        {alerts.length > 0 && (
+          <TouchableOpacity
+            style={styles.alertBanner}
+            activeOpacity={0.8}
+            onPress={() => router.push('/notifications')}
+          >
+            <View style={styles.alertIcon}>
+              <IconSymbol name="exclamationmark.triangle.fill" size={24} color="#ff3b30" />
+            </View>
+            <View style={styles.alertContent}>
+              <Text style={styles.alertTitle}>{alerts[0].title}</Text>
+              <Text style={styles.alertDescription}>{alerts[0].description}</Text>
+            </View>
+            <IconSymbol name="chevron.right" size={20} color="#666" />
+          </TouchableOpacity>
+        )}
 
         {/* KPI Cards */}
-        <View style={styles.kpiContainer}>
-          <View style={styles.kpiRow}>
-            <View style={[styles.kpiCard, { backgroundColor: '#6366F1' }]}>
-              <IconSymbol name="car.fill" size={32} color="#fff" />
-              <Text style={styles.kpiValue}>487</Text>
-              <Text style={styles.kpiLabel}>Active Vehicles</Text>
-              <View style={styles.kpiChange}>
-                <IconSymbol name="arrow.up" size={12} color="#A5F3FC" />
-                <Text style={styles.kpiChangeText}>+12 this week</Text>
+        {stats && (
+          <View style={styles.kpiContainer}>
+            <View style={styles.kpiRow}>
+              <View style={[styles.kpiCard, { backgroundColor: '#6366F1' }]}>
+                <IconSymbol name="car.fill" size={32} color="#fff" />
+                <Text style={styles.kpiValue}>{stats.active_vehicles}</Text>
+                <Text style={styles.kpiLabel}>Active Vehicles</Text>
+              </View>
+
+              <View style={[styles.kpiCard, { backgroundColor: '#10B981' }]}>
+                <IconSymbol name="checkmark.seal.fill" size={32} color="#fff" />
+                <Text style={styles.kpiValue}>{stats.scan_success_rate}%</Text>
+                <Text style={styles.kpiLabel}>Scan Success Rate</Text>
               </View>
             </View>
 
-            <View style={[styles.kpiCard, { backgroundColor: '#10B981' }]}>
-              <IconSymbol name="checkmark.seal.fill" size={32} color="#fff" />
-              <Text style={styles.kpiValue}>98.5%</Text>
-              <Text style={styles.kpiLabel}>Scan Success Rate</Text>
-              <View style={styles.kpiChange}>
-                <IconSymbol name="arrow.up" size={12} color="#A5F3FC" />
-                <Text style={styles.kpiChangeText}>+2.3% vs last month</Text>
+            <View style={styles.kpiRow}>
+              <View style={[styles.kpiCard, { backgroundColor: '#F59E0B' }]}>
+                <IconSymbol name="exclamationmark.circle.fill" size={32} color="#fff" />
+                <Text style={styles.kpiValue}>{stats.exceptions_today}</Text>
+                <Text style={styles.kpiLabel}>Exceptions Today</Text>
+              </View>
+
+              <View style={[styles.kpiCard, { backgroundColor: '#8B5CF6' }]}>
+                <IconSymbol name="wrench.fill" size={32} color="#fff" />
+                <Text style={styles.kpiValue}>{stats.work_orders_pending}</Text>
+                <Text style={styles.kpiLabel}>Pending Work Orders</Text>
               </View>
             </View>
           </View>
-
-          <View style={styles.kpiRow}>
-            <View style={[styles.kpiCard, { backgroundColor: '#F59E0B' }]}>
-              <IconSymbol name="exclamationmark.circle.fill" size={32} color="#fff" />
-              <Text style={styles.kpiValue}>23</Text>
-              <Text style={styles.kpiLabel}>Exceptions Today</Text>
-              <View style={styles.kpiChange}>
-                <IconSymbol name="arrow.down" size={12} color="#FCA5A5" />
-                <Text style={styles.kpiChangeText}>-5 from yesterday</Text>
-              </View>
-            </View>
-
-            <View style={[styles.kpiCard, { backgroundColor: '#8B5CF6' }]}>
-              <IconSymbol name="wrench.fill" size={32} color="#fff" />
-              <Text style={styles.kpiValue}>142</Text>
-              <Text style={styles.kpiLabel}>Work Orders</Text>
-              <View style={styles.kpiChange}>
-                <Text style={styles.kpiChangeText}>67 pending</Text>
-              </View>
-            </View>
-          </View>
-        </View>
+        )}
 
         {/* Quick Actions */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Quick Actions</Text>
           <View style={styles.quickActions}>
-            <TouchableOpacity
-              style={styles.actionButton}
-              onPress={() => router.push('/scan')}
-              activeOpacity={0.7}
-            >
+            <TouchableOpacity style={styles.actionButton} onPress={() => router.push('/scan')} activeOpacity={0.7}>
               <View style={[styles.actionIcon, { backgroundColor: '#6366F1' }]}>
                 <IconSymbol name="qrcode.viewfinder" size={28} color="#fff" />
               </View>
@@ -109,6 +185,7 @@ export default function DashboardScreen() {
 
             <TouchableOpacity
               style={styles.actionButton}
+              onPress={() => router.push('/work-orders')}
               activeOpacity={0.7}
             >
               <View style={[styles.actionIcon, { backgroundColor: '#10B981' }]}>
@@ -119,6 +196,7 @@ export default function DashboardScreen() {
 
             <TouchableOpacity
               style={styles.actionButton}
+              onPress={() => router.push('/notifications')}
               activeOpacity={0.7}
             >
               <View style={[styles.actionIcon, { backgroundColor: '#F59E0B' }]}>
@@ -127,10 +205,7 @@ export default function DashboardScreen() {
               <Text style={styles.actionText}>View Exceptions</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity
-              style={styles.actionButton}
-              activeOpacity={0.7}
-            >
+            <TouchableOpacity style={styles.actionButton} activeOpacity={0.7}>
               <View style={[styles.actionIcon, { backgroundColor: '#8B5CF6' }]}>
                 <IconSymbol name="doc.text.fill" size={28} color="#fff" />
               </View>
@@ -143,61 +218,31 @@ export default function DashboardScreen() {
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Recent Activity</Text>
-            <TouchableOpacity>
-              <Text style={styles.seeAllText}>See All</Text>
-            </TouchableOpacity>
           </View>
 
-          <View style={styles.activityList}>
-            {[
-              {
-                icon: 'checkmark.circle.fill',
-                color: '#10B981',
-                title: 'Scan Completed',
-                description: 'Vehicle RUH-7845 - All tires verified',
-                time: '5 min ago',
-              },
-              {
-                icon: 'exclamationmark.triangle.fill',
-                color: '#F59E0B',
-                title: 'Exception Detected',
-                description: 'Vehicle JED-3421 - 1 missing tire',
-                time: '23 min ago',
-              },
-              {
-                icon: 'wrench.fill',
-                color: '#8B5CF6',
-                title: 'Work Order Completed',
-                description: 'WO-2891 - Tire rotation on DAM-5632',
-                time: '1 hour ago',
-              },
-              {
-                icon: 'lock.fill',
-                color: '#EF4444',
-                title: 'Vehicle Locked',
-                description: 'RUH-9823 - High confidence theft alert',
-                time: '2 hours ago',
-              },
-            ].map((activity, index) => (
-              <TouchableOpacity
-                key={index}
-                style={styles.activityItem}
-                activeOpacity={0.7}
-              >
-                <View style={[styles.activityIcon, { backgroundColor: activity.color + '20' }]}>
-                  <IconSymbol name={activity.icon as any} size={24} color={activity.color} />
-                </View>
-                <View style={styles.activityContent}>
-                  <Text style={styles.activityTitle}>{activity.title}</Text>
-                  <Text style={styles.activityDescription}>{activity.description}</Text>
-                </View>
-                <View style={styles.activityTime}>
-                  <Text style={styles.activityTimeText}>{activity.time}</Text>
-                  <IconSymbol name="chevron.right" size={16} color="#999" />
-                </View>
-              </TouchableOpacity>
-            ))}
-          </View>
+          {activities.length > 0 ? (
+            <View style={styles.activityList}>
+              {activities.map((activity) => (
+                <TouchableOpacity key={activity.id} style={styles.activityItem} activeOpacity={0.7}>
+                  <View style={[styles.activityIcon, { backgroundColor: activity.color + '20' }]}>
+                    <IconSymbol name={activity.icon as any} size={24} color={activity.color} />
+                  </View>
+                  <View style={styles.activityContent}>
+                    <Text style={styles.activityTitle}>{activity.title}</Text>
+                    <Text style={styles.activityDescription}>{activity.description}</Text>
+                  </View>
+                  <View style={styles.activityTime}>
+                    <Text style={styles.activityTimeText}>{activity.time}</Text>
+                    <IconSymbol name="chevron.right" size={16} color="#999" />
+                  </View>
+                </TouchableOpacity>
+              ))}
+            </View>
+          ) : (
+            <View style={styles.emptyState}>
+              <Text style={styles.emptyText}>No recent activity</Text>
+            </View>
+          )}
         </View>
 
         {/* Bottom Spacing */}
@@ -211,6 +256,16 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f8f9fa',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingText: {
+    marginTop: 12,
+    fontSize: 16,
+    color: '#666',
   },
   header: {
     flexDirection: 'row',
@@ -252,11 +307,12 @@ const styles = StyleSheet.create({
     height: 20,
     justifyContent: 'center',
     alignItems: 'center',
+    paddingHorizontal: 6,
     zIndex: 1,
   },
   badgeText: {
     color: '#fff',
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
   },
   alertBanner: {
@@ -315,17 +371,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#fff',
     opacity: 0.9,
-    marginBottom: 8,
-  },
-  kpiChange: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  kpiChangeText: {
-    fontSize: 12,
-    color: '#fff',
-    opacity: 0.8,
-    marginLeft: 4,
   },
   section: {
     paddingHorizontal: 20,
@@ -342,11 +387,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#1a1a1a',
     marginBottom: 16,
-  },
-  seeAllText: {
-    fontSize: 14,
-    color: '#6366F1',
-    fontWeight: '600',
   },
   quickActions: {
     flexDirection: 'row',
@@ -420,5 +460,15 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#999',
     marginBottom: 4,
+  },
+  emptyState: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 40,
+    alignItems: 'center',
+  },
+  emptyText: {
+    fontSize: 16,
+    color: '#999',
   },
 });

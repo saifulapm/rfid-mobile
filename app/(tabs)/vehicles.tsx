@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -7,88 +7,99 @@ import {
   TouchableOpacity,
   SafeAreaView,
   TextInput,
+  FlatList,
+  RefreshControl,
+  ActivityIndicator,
 } from 'react-native';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { router } from 'expo-router';
+import { vehicleService, Vehicle } from '@/services/vehicle.service';
+import { useAuth } from '@/contexts/AuthContext';
 
-const DUMMY_VEHICLES = [
-  {
-    id: 1,
-    licensePlate: 'RUH-7845',
-    type: 'Tractor Trailer',
-    depot: 'Riyadh Central',
-    tireCount: 22,
-    status: 'active',
-    lastScan: '2 hours ago',
-    exceptions: 0,
-  },
-  {
-    id: 2,
-    licensePlate: 'JED-3421',
-    type: 'Box Truck',
-    depot: 'Jeddah North',
-    tireCount: 10,
-    status: 'warning',
-    lastScan: '23 min ago',
-    exceptions: 1,
-  },
-  {
-    id: 3,
-    licensePlate: 'DAM-5632',
-    type: 'Flatbed Truck',
-    depot: 'Dammam Port',
-    tireCount: 18,
-    status: 'active',
-    lastScan: '1 hour ago',
-    exceptions: 0,
-  },
-  {
-    id: 4,
-    licensePlate: 'RUH-9823',
-    type: 'Semi Truck',
-    depot: 'Riyadh Central',
-    tireCount: 22,
-    status: 'locked',
-    lastScan: '2 hours ago',
-    exceptions: 2,
-  },
-  {
-    id: 5,
-    licensePlate: 'JED-1234',
-    type: 'Delivery Van',
-    depot: 'Jeddah South',
-    tireCount: 6,
-    status: 'active',
-    lastScan: '5 hours ago',
-    exceptions: 0,
-  },
-  {
-    id: 6,
-    licensePlate: 'RUH-4567',
-    type: 'Tractor Trailer',
-    depot: 'Riyadh North',
-    tireCount: 22,
-    status: 'maintenance',
-    lastScan: '1 day ago',
-    exceptions: 0,
-  },
-];
+type StatusType = 'all' | 'active' | 'warning' | 'locked' | 'maintenance' | 'retired';
 
 export default function VehiclesScreen() {
+  const { isAuthenticated } = useAuth();
+  const [allVehicles, setAllVehicles] = useState<Vehicle[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [filterStatus, setFilterStatus] = useState<string>('all');
+  const [filterStatus, setFilterStatus] = useState<StatusType>('all');
+  const [isLoading, setIsLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const filteredVehicles = DUMMY_VEHICLES.filter((vehicle) => {
-    const matchesSearch =
-      vehicle.licensePlate.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      vehicle.type.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      vehicle.depot.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesFilter = filterStatus === 'all' || vehicle.status === filterStatus;
-    return matchesSearch && matchesFilter;
-  });
+  useEffect(() => {
+    if (isAuthenticated) {
+      loadVehicles();
+    }
+  }, [isAuthenticated]);
+
+  // Debounced search - only search via API
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    if (!searchQuery.trim()) return;
+
+    const timer = setTimeout(() => {
+      searchVehiclesFromAPI();
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  const loadVehicles = async () => {
+    try {
+      const response = await vehicleService.getVehicles({ per_page: 500 });
+      setAllVehicles(response.data);
+    } catch (error) {
+      console.error('Error loading vehicles:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const searchVehiclesFromAPI = async () => {
+    try {
+      const response = await vehicleService.getVehicles({
+        search: searchQuery.trim(),
+        per_page: 500,
+      });
+      setAllVehicles(response.data);
+    } catch (error) {
+      console.error('Error searching vehicles:', error);
+    }
+  };
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    setSearchQuery(''); // Clear search on refresh
+    await loadVehicles();
+    setRefreshing(false);
+  }, []);
+
+  // Filter vehicles client-side for accurate counts
+  const filteredVehicles = useMemo(() => {
+    let filtered = allVehicles;
+
+    // Apply status filter
+    if (filterStatus !== 'all') {
+      filtered = filtered.filter(v => v.status === filterStatus);
+    }
+
+    return filtered;
+  }, [allVehicles, filterStatus]);
+
+  // Calculate filter counts from ALL vehicles
+  const filterCounts = useMemo(() => {
+    return {
+      all: allVehicles.length,
+      active: allVehicles.filter(v => v.status === 'active').length,
+      warning: allVehicles.filter(v => v.status === 'warning').length,
+      locked: allVehicles.filter(v => v.status === 'locked').length,
+      maintenance: allVehicles.filter(v => v.status === 'maintenance').length,
+      retired: allVehicles.filter(v => v.status === 'retired').length,
+    };
+  }, [allVehicles]);
 
   const getStatusColor = (status: string) => {
-    switch (status) {
+    switch (status.toLowerCase()) {
       case 'active':
         return '#34C759';
       case 'warning':
@@ -97,13 +108,17 @@ export default function VehiclesScreen() {
         return '#FF3B30';
       case 'maintenance':
         return '#5856D6';
+      case 'retired':
+        return '#8E8E93';
+      case 'inactive':
+        return '#999';
       default:
         return '#999';
     }
   };
 
   const getStatusIcon = (status: string) => {
-    switch (status) {
+    switch (status.toLowerCase()) {
       case 'active':
         return 'checkmark.circle.fill';
       case 'warning':
@@ -112,25 +127,85 @@ export default function VehiclesScreen() {
         return 'lock.fill';
       case 'maintenance':
         return 'wrench.fill';
+      case 'retired':
+        return 'arrow.down.circle.fill';
+      case 'inactive':
+        return 'circle.fill';
       default:
         return 'circle.fill';
     }
   };
 
-  return (
-    <SafeAreaView style={styles.container}>
+  const renderVehicleCard = useCallback(({ item: vehicle }: { item: Vehicle }) => (
+    <TouchableOpacity
+      style={styles.vehicleCard}
+      activeOpacity={0.7}
+      onPress={() => {
+        // Navigate to vehicle details
+        // router.push(`/vehicles/${vehicle.vehicle_id}`);
+      }}
+    >
+      <View style={styles.vehicleHeader}>
+        <View style={styles.vehicleHeaderLeft}>
+          <View style={[styles.statusDot, { backgroundColor: getStatusColor(vehicle.status) }]} />
+          <Text style={styles.licensePlate}>{vehicle.license_plate}</Text>
+        </View>
+        {vehicle.exceptions > 0 && (
+          <View style={styles.exceptionBadge}>
+            <IconSymbol name="exclamationmark" size={12} color="#fff" />
+            <Text style={styles.exceptionBadgeText}>{vehicle.exceptions}</Text>
+          </View>
+        )}
+      </View>
+
+      <View style={styles.vehicleInfo}>
+        <View style={styles.infoRow}>
+          <IconSymbol name="car.fill" size={16} color="#666" />
+          <Text style={styles.infoText}>
+            {vehicle.vehicle_type || 'Unknown'} {vehicle.make && `- ${vehicle.make}`} {vehicle.model}
+          </Text>
+        </View>
+        {vehicle.depot && (
+          <View style={styles.infoRow}>
+            <IconSymbol name="location.fill" size={16} color="#666" />
+            <Text style={styles.infoText}>{vehicle.depot.depot_name}</Text>
+          </View>
+        )}
+      </View>
+
+      <View style={styles.vehicleFooter}>
+        <View style={styles.tireInfo}>
+          <IconSymbol name="circle.grid.3x3.fill" size={16} color="#007AFF" />
+          <Text style={styles.tireCount}>{vehicle.expected_tire_count} Tires</Text>
+        </View>
+        {vehicle.template && (
+          <Text style={styles.templateText}>{vehicle.template.template_name}</Text>
+        )}
+      </View>
+
+      <View style={[styles.statusBar, { backgroundColor: getStatusColor(vehicle.status) + '20' }]}>
+        <IconSymbol name={getStatusIcon(vehicle.status) as any} size={16} color={getStatusColor(vehicle.status)} />
+        <Text style={[styles.statusText, { color: getStatusColor(vehicle.status) }]}>
+          {vehicle.status.charAt(0).toUpperCase() + vehicle.status.slice(1)}
+        </Text>
+      </View>
+    </TouchableOpacity>
+  ), []);
+
+  const ListHeaderComponent = useCallback(() => (
+    <>
       {/* Header */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Vehicles</Text>
         <View style={styles.statsRow}>
           <View style={styles.statBadge}>
             <Text style={styles.statLabel}>Total:</Text>
-            <Text style={styles.statValue}>{DUMMY_VEHICLES.length}</Text>
+            <Text style={styles.statValue}>{filterCounts.all}</Text>
           </View>
           <View style={[styles.statBadge, { backgroundColor: '#FFF3CD' }]}>
             <Text style={styles.statLabel}>Alerts:</Text>
             <Text style={[styles.statValue, { color: '#FF9500' }]}>
-              {DUMMY_VEHICLES.filter(v => v.exceptions > 0).length}
+              {allVehicles.filter(v => v.exceptions > 0).length}
             </Text>
           </View>
         </View>
@@ -163,11 +238,12 @@ export default function VehiclesScreen() {
         contentContainerStyle={styles.filterContent}
       >
         {[
-          { key: 'all', label: 'All', count: DUMMY_VEHICLES.length },
-          { key: 'active', label: 'Active', count: DUMMY_VEHICLES.filter(v => v.status === 'active').length },
-          { key: 'warning', label: 'Warning', count: DUMMY_VEHICLES.filter(v => v.status === 'warning').length },
-          { key: 'locked', label: 'Locked', count: DUMMY_VEHICLES.filter(v => v.status === 'locked').length },
-          { key: 'maintenance', label: 'Maintenance', count: DUMMY_VEHICLES.filter(v => v.status === 'maintenance').length },
+          { key: 'all' as StatusType, label: 'All', count: filterCounts.all },
+          { key: 'active' as StatusType, label: 'Active', count: filterCounts.active },
+          { key: 'warning' as StatusType, label: 'Warning', count: filterCounts.warning },
+          { key: 'locked' as StatusType, label: 'Locked', count: filterCounts.locked },
+          { key: 'maintenance' as StatusType, label: 'Maintenance', count: filterCounts.maintenance },
+          { key: 'retired' as StatusType, label: 'Retired', count: filterCounts.retired },
         ].map((filter) => (
           <TouchableOpacity
             key={filter.key}
@@ -199,63 +275,54 @@ export default function VehiclesScreen() {
           </TouchableOpacity>
         ))}
       </ScrollView>
+    </>
+  ), [filterCounts, searchQuery, filterStatus, allVehicles]);
 
-      {/* Vehicle List */}
-      <ScrollView
-        style={styles.listContainer}
+  const ListEmptyComponent = useCallback(() => (
+    <View style={styles.emptyState}>
+      <IconSymbol name="car.fill" size={64} color="#ddd" />
+      <Text style={styles.emptyText}>No vehicles found</Text>
+      <Text style={styles.emptySubtext}>
+        {searchQuery ? 'Try adjusting your search' : 'No vehicles available'}
+      </Text>
+    </View>
+  ), [searchQuery]);
+
+  if (isLoading) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#6366F1" />
+          <Text style={styles.loadingText}>Loading vehicles...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <FlatList
+        data={filteredVehicles}
+        renderItem={renderVehicleCard}
+        keyExtractor={(item) => item.vehicle_id}
+        ListHeaderComponent={ListHeaderComponent}
+        ListEmptyComponent={ListEmptyComponent}
+        contentContainerStyle={styles.listContentContainer}
         showsVerticalScrollIndicator={false}
-      >
-        {filteredVehicles.map((vehicle) => (
-          <TouchableOpacity
-            key={vehicle.id}
-            style={styles.vehicleCard}
-            activeOpacity={0.7}
-            onPress={() => router.push('/vehicle-details')}
-          >
-            <View style={styles.vehicleHeader}>
-              <View style={styles.vehicleHeaderLeft}>
-                <View style={[styles.statusDot, { backgroundColor: getStatusColor(vehicle.status) }]} />
-                <Text style={styles.licensePlate}>{vehicle.licensePlate}</Text>
-              </View>
-              {vehicle.exceptions > 0 && (
-                <View style={styles.exceptionBadge}>
-                  <IconSymbol name="exclamationmark" size={12} color="#fff" />
-                  <Text style={styles.exceptionBadgeText}>{vehicle.exceptions}</Text>
-                </View>
-              )}
-            </View>
-
-            <View style={styles.vehicleInfo}>
-              <View style={styles.infoRow}>
-                <IconSymbol name="car.fill" size={16} color="#666" />
-                <Text style={styles.infoText}>{vehicle.type}</Text>
-              </View>
-              <View style={styles.infoRow}>
-                <IconSymbol name="location.fill" size={16} color="#666" />
-                <Text style={styles.infoText}>{vehicle.depot}</Text>
-              </View>
-            </View>
-
-            <View style={styles.vehicleFooter}>
-              <View style={styles.tireInfo}>
-                <IconSymbol name="circle.grid.3x3.fill" size={16} color="#007AFF" />
-                <Text style={styles.tireCount}>{vehicle.tireCount} Tires</Text>
-              </View>
-              <View style={styles.lastScan}>
-                <IconSymbol name="clock.fill" size={14} color="#999" />
-                <Text style={styles.lastScanText}>{vehicle.lastScan}</Text>
-              </View>
-            </View>
-
-            <View style={[styles.statusBar, { backgroundColor: getStatusColor(vehicle.status) + '20' }]}>
-              <IconSymbol name={getStatusIcon(vehicle.status) as any} size={16} color={getStatusColor(vehicle.status)} />
-              <Text style={[styles.statusText, { color: getStatusColor(vehicle.status) }]}>
-                {vehicle.status.charAt(0).toUpperCase() + vehicle.status.slice(1)}
-              </Text>
-            </View>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor="#6366F1"
+          />
+        }
+        // Performance optimizations
+        removeClippedSubviews={true}
+        maxToRenderPerBatch={10}
+        updateCellsBatchingPeriod={50}
+        initialNumToRender={10}
+        windowSize={10}
+      />
     </SafeAreaView>
   );
 }
@@ -264,6 +331,19 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f8f9fa',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingText: {
+    marginTop: 12,
+    fontSize: 16,
+    color: '#666',
+  },
+  listContentContainer: {
+    paddingBottom: 20,
   },
   header: {
     padding: 20,
@@ -371,15 +451,12 @@ const styles = StyleSheet.create({
   filterBadgeTextActive: {
     color: '#fff',
   },
-  listContainer: {
-    flex: 1,
-    paddingHorizontal: 20,
-  },
   vehicleCard: {
     backgroundColor: '#fff',
     borderRadius: 12,
     padding: 16,
     marginBottom: 12,
+    marginHorizontal: 20,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
@@ -433,6 +510,7 @@ const styles = StyleSheet.create({
   infoText: {
     fontSize: 14,
     color: '#666',
+    flex: 1,
   },
   vehicleFooter: {
     flexDirection: 'row',
@@ -453,12 +531,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#007AFF',
   },
-  lastScan: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  lastScanText: {
+  templateText: {
     fontSize: 12,
     color: '#999',
   },
@@ -472,5 +545,21 @@ const styles = StyleSheet.create({
   statusText: {
     fontSize: 14,
     fontWeight: '600',
+  },
+  emptyState: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 60,
+  },
+  emptyText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#666',
+    marginTop: 16,
+  },
+  emptySubtext: {
+    fontSize: 14,
+    color: '#999',
+    marginTop: 8,
   },
 });

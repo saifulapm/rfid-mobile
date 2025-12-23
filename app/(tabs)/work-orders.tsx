@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -6,77 +6,118 @@ import {
   ScrollView,
   TouchableOpacity,
   SafeAreaView,
+  FlatList,
+  RefreshControl,
+  ActivityIndicator,
+  Alert,
 } from 'react-native';
 import { IconSymbol } from '@/components/ui/icon-symbol';
+import { useAuth } from '@/contexts/AuthContext';
+import { workOrderService, WorkOrder } from '@/services/workorder.service';
 
-const DUMMY_WORK_ORDERS = [
-  {
-    id: 'WO-3421',
-    type: 'Tire Replacement',
-    vehicle: 'RUH-7845',
-    priority: 'high',
-    status: 'pending',
-    createdAt: '2 hours ago',
-    assignedTo: 'You',
-    description: 'Replace worn front left tire',
-    tirePosition: 'FL',
-  },
-  {
-    id: 'WO-3420',
-    type: 'Tire Rotation',
-    vehicle: 'JED-3421',
-    priority: 'medium',
-    status: 'in_progress',
-    createdAt: '5 hours ago',
-    assignedTo: 'Ahmed Al-Hassan',
-    description: 'Regular tire rotation schedule',
-    tirePosition: 'All',
-  },
-  {
-    id: 'WO-3419',
-    type: 'Pressure Check',
-    vehicle: 'DAM-5632',
-    priority: 'low',
-    status: 'pending',
-    createdAt: '1 day ago',
-    assignedTo: 'You',
-    description: 'Weekly pressure inspection',
-    tirePosition: 'All',
-  },
-  {
-    id: 'WO-3418',
-    type: 'Tire Repair',
-    vehicle: 'RUH-9823',
-    priority: 'high',
-    status: 'completed',
-    createdAt: '2 days ago',
-    assignedTo: 'Mohammed Ali',
-    description: 'Puncture repair on rear tire',
-    tirePosition: 'RR1-O',
-  },
-  {
-    id: 'WO-3417',
-    type: 'Tire Installation',
-    vehicle: 'JED-1234',
-    priority: 'medium',
-    status: 'completed',
-    createdAt: '3 days ago',
-    assignedTo: 'Ahmed Al-Hassan',
-    description: 'New tire installation',
-    tirePosition: 'MR2-I',
-  },
-];
+type StatusFilter = 'all' | 'open' | 'in_progress' | 'completed';
 
 export default function WorkOrdersScreen() {
-  const [filter, setFilter] = useState<string>('all');
+  const { isAuthenticated, user } = useAuth();
+  const [allWorkOrders, setAllWorkOrders] = useState<WorkOrder[]>([]);
+  const [filterStatus, setFilterStatus] = useState<StatusFilter>('all');
+  const [isLoading, setIsLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const filteredOrders = DUMMY_WORK_ORDERS.filter((order) => {
-    if (filter === 'all') return true;
-    return order.status === filter;
-  });
+  useEffect(() => {
+    if (isAuthenticated) {
+      loadWorkOrders();
+    }
+  }, [isAuthenticated]);
+
+  const loadWorkOrders = async () => {
+    try {
+      // Load all work orders (open, in_progress, AND completed)
+      // We need to make separate calls since backend filters by status
+      const [openResponse, inProgressResponse, completedResponse] = await Promise.all([
+        workOrderService.getWorkOrders({ per_page: 100, status: 'open' }),
+        workOrderService.getWorkOrders({ per_page: 100, status: 'in_progress' }),
+        workOrderService.getWorkOrders({ per_page: 100, status: 'completed' }),
+      ]);
+
+      // Merge all work orders
+      const allWOs = [
+        ...openResponse.data,
+        ...inProgressResponse.data,
+        ...completedResponse.data,
+      ];
+
+      setAllWorkOrders(allWOs);
+    } catch (error) {
+      console.error('Error loading work orders:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await loadWorkOrders();
+    setRefreshing(false);
+  }, []);
+
+  // Filter work orders client-side
+  const filteredWorkOrders = useMemo(() => {
+    if (filterStatus === 'all') return allWorkOrders;
+
+    // Map 'open' to 'pending' for API compatibility
+    const apiStatus = filterStatus === 'open' ? 'pending' : filterStatus;
+    return allWorkOrders.filter(wo => wo.status === apiStatus);
+  }, [allWorkOrders, filterStatus]);
+
+  // Calculate filter counts
+  const filterCounts = useMemo(() => {
+    return {
+      all: allWorkOrders.length,
+      open: allWorkOrders.filter(wo => wo.status === 'open' || wo.status === 'pending').length,
+      in_progress: allWorkOrders.filter(wo => wo.status === 'in_progress').length,
+      completed: allWorkOrders.filter(wo => wo.status === 'completed').length,
+    };
+  }, [allWorkOrders]);
+
+  const handleStartWork = async (woId: string) => {
+    try {
+      await workOrderService.startWorkOrder(woId);
+      Alert.alert('Success', 'Work order started');
+      loadWorkOrders(); // Reload to get updated status
+    } catch (error: any) {
+      Alert.alert('Error', error.message || 'Failed to start work order');
+    }
+  };
+
+  const handleCompleteWork = async (woId: string) => {
+    // In a real app, you'd show a form to get labor hours and notes
+    Alert.alert(
+      'Complete Work Order',
+      'Enter completion details',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Complete',
+          onPress: async () => {
+            try {
+              await workOrderService.completeWorkOrder(woId, {
+                labor_hours: 1,
+                completion_notes: 'Completed via mobile app',
+              });
+              Alert.alert('Success', 'Work order completed');
+              loadWorkOrders();
+            } catch (error: any) {
+              Alert.alert('Error', error.message || 'Failed to complete work order');
+            }
+          },
+        },
+      ]
+    );
+  };
 
   const getPriorityColor = (priority: string) => {
-    switch (priority) {
+    switch (priority.toLowerCase()) {
       case 'high':
         return '#FF3B30';
       case 'medium':
@@ -89,50 +130,162 @@ export default function WorkOrdersScreen() {
   };
 
   const getStatusColor = (status: string) => {
-    switch (status) {
+    switch (status.toLowerCase()) {
+      case 'open':
       case 'pending':
         return '#FF9500';
       case 'in_progress':
         return '#007AFF';
       case 'completed':
         return '#34C759';
+      case 'cancelled':
+        return '#999';
       default:
         return '#999';
     }
   };
 
   const getStatusIcon = (status: string) => {
-    switch (status) {
+    switch (status.toLowerCase()) {
+      case 'open':
       case 'pending':
         return 'clock.fill';
       case 'in_progress':
         return 'gear';
       case 'completed':
         return 'checkmark.circle.fill';
+      case 'cancelled':
+        return 'xmark.circle.fill';
       default:
         return 'circle.fill';
     }
   };
 
   const getTypeIcon = (type: string) => {
-    switch (type) {
-      case 'Tire Replacement':
-        return 'arrow.triangle.2.circlepath';
-      case 'Tire Rotation':
-        return 'arrow.clockwise.circle.fill';
-      case 'Pressure Check':
-        return 'gauge';
-      case 'Tire Repair':
-        return 'wrench.fill';
-      case 'Tire Installation':
-        return 'plus.circle.fill';
-      default:
-        return 'wrench.fill';
-    }
+    const lowerType = type.toLowerCase();
+    if (lowerType.includes('replace')) return 'arrow.triangle.2.circlepath';
+    if (lowerType.includes('rotation')) return 'arrow.clockwise.circle.fill';
+    if (lowerType.includes('pressure') || lowerType.includes('check')) return 'gauge';
+    if (lowerType.includes('repair')) return 'wrench.fill';
+    if (lowerType.includes('install')) return 'plus.circle.fill';
+    return 'wrench.fill';
   };
 
-  return (
-    <SafeAreaView style={styles.container}>
+  const renderWorkOrderCard = useCallback(({ item: order }: { item: WorkOrder }) => (
+    <TouchableOpacity
+      style={styles.workOrderCard}
+      activeOpacity={0.7}
+    >
+      <View style={styles.cardHeader}>
+        <View style={styles.cardHeaderLeft}>
+          <View
+            style={[
+              styles.typeIcon,
+              { backgroundColor: getStatusColor(order.status) + '20' },
+            ]}
+          >
+            <IconSymbol
+              name={getTypeIcon(order.work_type) as any}
+              size={24}
+              color={getStatusColor(order.status)}
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.orderId}>{order.wo_id}</Text>
+            <Text style={styles.orderType}>{order.work_type}</Text>
+          </View>
+        </View>
+        <View
+          style={[
+            styles.priorityBadge,
+            { backgroundColor: getPriorityColor(order.priority) },
+          ]}
+        >
+          <Text style={styles.priorityText}>
+            {order.priority.toUpperCase()}
+          </Text>
+        </View>
+      </View>
+
+      <View style={styles.cardBody}>
+        {order.vehicle && (
+          <View style={styles.infoRow}>
+            <IconSymbol name="car.fill" size={16} color="#666" />
+            <Text style={styles.infoText}>
+              Vehicle: {order.vehicle.license_plate}
+            </Text>
+          </View>
+        )}
+        {order.depot && (
+          <View style={styles.infoRow}>
+            <IconSymbol name="location.fill" size={16} color="#666" />
+            <Text style={styles.infoText}>{order.depot.depot_name}</Text>
+          </View>
+        )}
+      </View>
+
+      <View style={styles.cardDescription}>
+        <Text style={styles.descriptionText}>{order.description}</Text>
+      </View>
+
+      <View style={styles.cardFooter}>
+        <View style={styles.statusContainer}>
+          <View
+            style={[
+              styles.statusBadge,
+              { backgroundColor: getStatusColor(order.status) + '20' },
+            ]}
+          >
+            <IconSymbol
+              name={getStatusIcon(order.status) as any}
+              size={14}
+              color={getStatusColor(order.status)}
+            />
+            <Text
+              style={[
+                styles.statusText,
+                { color: getStatusColor(order.status) },
+              ]}
+            >
+              {order.status.replace('_', ' ').charAt(0).toUpperCase() +
+                order.status.slice(1).replace('_', ' ')}
+            </Text>
+          </View>
+        </View>
+        {order.scheduled_date && (
+          <View style={styles.timeContainer}>
+            <IconSymbol name="clock.fill" size={14} color="#999" />
+            <Text style={styles.timeText}>
+              {new Date(order.scheduled_date).toLocaleDateString()}
+            </Text>
+          </View>
+        )}
+      </View>
+
+      {(order.status === 'open' || order.status === 'pending') && (
+        <TouchableOpacity
+          style={styles.actionButton}
+          onPress={() => handleStartWork(order.wo_id)}
+        >
+          <Text style={styles.actionButtonText}>Start Work</Text>
+          <IconSymbol name="play.fill" size={16} color="#fff" />
+        </TouchableOpacity>
+      )}
+
+      {order.status === 'in_progress' && (
+        <TouchableOpacity
+          style={[styles.actionButton, { backgroundColor: '#34C759' }]}
+          onPress={() => handleCompleteWork(order.wo_id)}
+        >
+          <Text style={styles.actionButtonText}>Complete</Text>
+          <IconSymbol name="checkmark" size={16} color="#fff" />
+        </TouchableOpacity>
+      )}
+    </TouchableOpacity>
+  ), []);
+
+  const ListHeaderComponent = useCallback(() => (
+    <>
       {/* Header */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Work Orders</Text>
@@ -140,13 +293,13 @@ export default function WorkOrdersScreen() {
           <View style={styles.statBadge}>
             <Text style={styles.statLabel}>Pending:</Text>
             <Text style={[styles.statValue, { color: '#FF9500' }]}>
-              {DUMMY_WORK_ORDERS.filter(w => w.status === 'pending').length}
+              {filterCounts.open}
             </Text>
           </View>
           <View style={[styles.statBadge, { backgroundColor: '#E3F2FD' }]}>
             <Text style={styles.statLabel}>In Progress:</Text>
             <Text style={[styles.statValue, { color: '#007AFF' }]}>
-              {DUMMY_WORK_ORDERS.filter(w => w.status === 'in_progress').length}
+              {filterCounts.in_progress}
             </Text>
           </View>
         </View>
@@ -160,34 +313,34 @@ export default function WorkOrdersScreen() {
         contentContainerStyle={styles.filterContent}
       >
         {[
-          { key: 'all', label: 'All', count: DUMMY_WORK_ORDERS.length },
-          { key: 'pending', label: 'Pending', count: DUMMY_WORK_ORDERS.filter(w => w.status === 'pending').length },
-          { key: 'in_progress', label: 'In Progress', count: DUMMY_WORK_ORDERS.filter(w => w.status === 'in_progress').length },
-          { key: 'completed', label: 'Completed', count: DUMMY_WORK_ORDERS.filter(w => w.status === 'completed').length },
+          { key: 'all' as StatusFilter, label: 'All', count: filterCounts.all },
+          { key: 'open' as StatusFilter, label: 'Pending', count: filterCounts.open },
+          { key: 'in_progress' as StatusFilter, label: 'In Progress', count: filterCounts.in_progress },
+          { key: 'completed' as StatusFilter, label: 'Completed', count: filterCounts.completed },
         ].map((filterItem) => (
           <TouchableOpacity
             key={filterItem.key}
             style={[
               styles.filterChip,
-              filter === filterItem.key && styles.filterChipActive,
+              filterStatus === filterItem.key && styles.filterChipActive,
             ]}
-            onPress={() => setFilter(filterItem.key)}
+            onPress={() => setFilterStatus(filterItem.key)}
           >
             <Text
               style={[
                 styles.filterChipText,
-                filter === filterItem.key && styles.filterChipTextActive,
+                filterStatus === filterItem.key && styles.filterChipTextActive,
               ]}
             >
               {filterItem.label}
             </Text>
             <View style={[
               styles.filterBadge,
-              filter === filterItem.key && styles.filterBadgeActive,
+              filterStatus === filterItem.key && styles.filterBadgeActive,
             ]}>
               <Text style={[
                 styles.filterBadgeText,
-                filter === filterItem.key && styles.filterBadgeTextActive,
+                filterStatus === filterItem.key && styles.filterBadgeTextActive,
               ]}>
                 {filterItem.count}
               </Text>
@@ -195,116 +348,54 @@ export default function WorkOrdersScreen() {
           </TouchableOpacity>
         ))}
       </ScrollView>
+    </>
+  ), [filterCounts, filterStatus]);
 
-      {/* Work Orders List */}
-      <ScrollView
-        style={styles.listContainer}
+  const ListEmptyComponent = useCallback(() => (
+    <View style={styles.emptyState}>
+      <IconSymbol name="wrench.fill" size={64} color="#ddd" />
+      <Text style={styles.emptyText}>No work orders found</Text>
+      <Text style={styles.emptySubtext}>
+        Work orders will appear here when assigned
+      </Text>
+    </View>
+  ), []);
+
+  if (isLoading) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#6366F1" />
+          <Text style={styles.loadingText}>Loading work orders...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <FlatList
+        data={filteredWorkOrders}
+        renderItem={renderWorkOrderCard}
+        keyExtractor={(item) => item.wo_id}
+        ListHeaderComponent={ListHeaderComponent}
+        ListEmptyComponent={ListEmptyComponent}
+        contentContainerStyle={styles.listContentContainer}
         showsVerticalScrollIndicator={false}
-      >
-        {filteredOrders.map((order) => (
-          <TouchableOpacity
-            key={order.id}
-            style={styles.workOrderCard}
-            activeOpacity={0.7}
-          >
-            <View style={styles.cardHeader}>
-              <View style={styles.cardHeaderLeft}>
-                <View
-                  style={[
-                    styles.typeIcon,
-                    { backgroundColor: getStatusColor(order.status) + '20' },
-                  ]}
-                >
-                  <IconSymbol
-                    name={getTypeIcon(order.type) as any}
-                    size={24}
-                    color={getStatusColor(order.status)}
-                  />
-                </View>
-                <View>
-                  <Text style={styles.orderId}>{order.id}</Text>
-                  <Text style={styles.orderType}>{order.type}</Text>
-                </View>
-              </View>
-              <View
-                style={[
-                  styles.priorityBadge,
-                  { backgroundColor: getPriorityColor(order.priority) },
-                ]}
-              >
-                <Text style={styles.priorityText}>
-                  {order.priority.toUpperCase()}
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.cardBody}>
-              <View style={styles.infoRow}>
-                <IconSymbol name="car.fill" size={16} color="#666" />
-                <Text style={styles.infoText}>Vehicle: {order.vehicle}</Text>
-              </View>
-              <View style={styles.infoRow}>
-                <IconSymbol name="mappin.circle.fill" size={16} color="#666" />
-                <Text style={styles.infoText}>Position: {order.tirePosition}</Text>
-              </View>
-              <View style={styles.infoRow}>
-                <IconSymbol name="person.fill" size={16} color="#666" />
-                <Text style={styles.infoText}>Assigned: {order.assignedTo}</Text>
-              </View>
-            </View>
-
-            <View style={styles.cardDescription}>
-              <Text style={styles.descriptionText}>{order.description}</Text>
-            </View>
-
-            <View style={styles.cardFooter}>
-              <View style={styles.statusContainer}>
-                <View
-                  style={[
-                    styles.statusBadge,
-                    { backgroundColor: getStatusColor(order.status) + '20' },
-                  ]}
-                >
-                  <IconSymbol
-                    name={getStatusIcon(order.status) as any}
-                    size={14}
-                    color={getStatusColor(order.status)}
-                  />
-                  <Text
-                    style={[
-                      styles.statusText,
-                      { color: getStatusColor(order.status) },
-                    ]}
-                  >
-                    {order.status.replace('_', ' ').charAt(0).toUpperCase() +
-                      order.status.slice(1).replace('_', ' ')}
-                  </Text>
-                </View>
-              </View>
-              <View style={styles.timeContainer}>
-                <IconSymbol name="clock.fill" size={14} color="#999" />
-                <Text style={styles.timeText}>{order.createdAt}</Text>
-              </View>
-            </View>
-
-            {order.status === 'pending' && order.assignedTo === 'You' && (
-              <TouchableOpacity style={styles.actionButton}>
-                <Text style={styles.actionButtonText}>Start Work</Text>
-                <IconSymbol name="play.fill" size={16} color="#fff" />
-              </TouchableOpacity>
-            )}
-
-            {order.status === 'in_progress' && order.assignedTo.includes('Ahmed') && (
-              <TouchableOpacity
-                style={[styles.actionButton, { backgroundColor: '#34C759' }]}
-              >
-                <Text style={styles.actionButtonText}>Complete</Text>
-                <IconSymbol name="checkmark" size={16} color="#fff" />
-              </TouchableOpacity>
-            )}
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor="#6366F1"
+          />
+        }
+        // Performance optimizations
+        removeClippedSubviews={true}
+        maxToRenderPerBatch={10}
+        updateCellsBatchingPeriod={50}
+        initialNumToRender={10}
+        windowSize={10}
+      />
 
       {/* FAB - Create Work Order */}
       <TouchableOpacity style={styles.fab} activeOpacity={0.8}>
@@ -318,6 +409,19 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f8f9fa',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingText: {
+    marginTop: 12,
+    fontSize: 16,
+    color: '#666',
+  },
+  listContentContainer: {
+    paddingBottom: 80,
   },
   header: {
     padding: 20,
@@ -401,15 +505,12 @@ const styles = StyleSheet.create({
   filterBadgeTextActive: {
     color: '#fff',
   },
-  listContainer: {
-    flex: 1,
-    paddingHorizontal: 20,
-  },
   workOrderCard: {
     backgroundColor: '#fff',
     borderRadius: 12,
     padding: 16,
     marginBottom: 12,
+    marginHorizontal: 20,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
@@ -467,6 +568,7 @@ const styles = StyleSheet.create({
   infoText: {
     fontSize: 14,
     color: '#666',
+    flex: 1,
   },
   cardDescription: {
     backgroundColor: '#f8f9fa',
@@ -539,5 +641,21 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.4,
     shadowRadius: 12,
     elevation: 8,
+  },
+  emptyState: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 60,
+  },
+  emptyText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#666',
+    marginTop: 16,
+  },
+  emptySubtext: {
+    fontSize: 14,
+    color: '#999',
+    marginTop: 8,
   },
 });
