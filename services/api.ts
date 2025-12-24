@@ -1,7 +1,7 @@
 import axios, { AxiosInstance, AxiosError } from 'axios';
 import { storage } from '@/utils/storage';
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://dev.ecommercestaff.com';
+const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://rfid-new.clickoapps.com';
 
 // Global auth state listeners
 let authStateListeners: Array<() => void> = [];

@@ -15,10 +15,11 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 export default function WorkOrderDetailsScreen() {
   const { wo_id } = useLocalSearchParams<{ wo_id: string }>();
+  const insets = useSafeAreaInsets();
   const [workOrder, setWorkOrder] = useState<WorkOrderDetail | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -106,6 +107,8 @@ export default function WorkOrderDetailsScreen() {
       case "open":
       case "pending":
         return "#FF9500";
+      case "assigned":
+        return "#6366F1";
       case "in_progress":
         return "#007AFF";
       case "completed":
@@ -135,6 +138,8 @@ export default function WorkOrderDetailsScreen() {
       case "open":
       case "pending":
         return "clock.fill";
+      case "assigned":
+        return "person.circle.fill";
       case "in_progress":
         return "gear";
       case "completed":
@@ -191,7 +196,7 @@ export default function WorkOrderDetailsScreen() {
   }
 
   const status = workOrder.status.toLowerCase();
-  const canStart = status === "open" || status === "pending";
+  const canStart = status === "open" || status === "pending" || status === "assigned";
   const canComplete = status === "in_progress";
   const canModify = status !== "completed" && status !== "cancelled";
 
@@ -247,7 +252,9 @@ export default function WorkOrderDetailsScreen() {
           <Text style={styles.sectionTitle}>Work Order Information</Text>
           <View style={styles.card}>
             <View style={styles.infoRow}>
-              <IconSymbol name="wrench.fill" size={18} color="#6366F1" />
+              <View style={[styles.iconContainer, { backgroundColor: '#EEF2FF' }]}>
+                <IconSymbol name="wrench.fill" size={18} color="#6366F1" />
+              </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.infoLabel}>Work Type</Text>
                 <Text style={styles.infoValue}>{workOrder.work_type}</Text>
@@ -255,7 +262,9 @@ export default function WorkOrderDetailsScreen() {
             </View>
 
             <View style={styles.infoRow}>
-              <IconSymbol name="flag.fill" size={18} color={getPriorityColor(workOrder.priority)} />
+              <View style={[styles.iconContainer, { backgroundColor: getPriorityColor(workOrder.priority) + '20' }]}>
+                <IconSymbol name="flag.fill" size={18} color={getPriorityColor(workOrder.priority)} />
+              </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.infoLabel}>Priority</Text>
                 <View style={[styles.priorityBadge, { backgroundColor: getPriorityColor(workOrder.priority) }]}>
@@ -295,7 +304,9 @@ export default function WorkOrderDetailsScreen() {
             <View style={styles.card}>
               {workOrder.estimated_duration && (
                 <View style={styles.infoRow}>
-                  <IconSymbol name="clock" size={18} color="#666" />
+                  <View style={[styles.iconContainer, { backgroundColor: '#F0F9FF' }]}>
+                    <IconSymbol name="clock.fill" size={18} color="#0284C7" />
+                  </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.infoLabel}>Estimated Duration</Text>
                     <Text style={styles.infoValue}>{workOrder.estimated_duration} hours</Text>
@@ -377,7 +388,9 @@ export default function WorkOrderDetailsScreen() {
             <View style={styles.card}>
               {workOrder.depot && (
                 <View style={styles.infoRow}>
-                  <IconSymbol name="location.fill" size={18} color="#FF9500" />
+                  <View style={[styles.iconContainer, { backgroundColor: '#FFF7ED' }]}>
+                    <IconSymbol name="location.fill" size={18} color="#FF9500" />
+                  </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.infoLabel}>Depot</Text>
                     <Text style={styles.infoValue}>{workOrder.depot.depot_name}</Text>
@@ -425,7 +438,7 @@ export default function WorkOrderDetailsScreen() {
       </ScrollView>
 
       {/* Action Buttons */}
-      <View style={styles.actionBar}>
+      <View style={[styles.actionBar, { paddingBottom: Math.max(insets.bottom, 16) }]}>
         {canStart && (
           <TouchableOpacity style={[styles.actionButton, { backgroundColor: "#007AFF" }]} onPress={handleStartWork}>
             <IconSymbol name="play.fill" size={18} color="#fff" />
@@ -617,6 +630,13 @@ const styles = StyleSheet.create({
     marginBottom: 14,
     gap: 10,
   },
+  iconContainer: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    justifyContent: "center",
+    alignItems: "center",
+  },
   infoLabel: {
     fontSize: 12,
     color: "#999",
@@ -718,39 +738,35 @@ const styles = StyleSheet.create({
   },
   actionBar: {
     flexDirection: "row",
-    flexWrap: "wrap",
     padding: 16,
-    paddingBottom: Platform.OS === "ios" ? 16 : 16,
     backgroundColor: "#fff",
     borderTopWidth: 1,
     borderTopColor: "#f0f0f0",
-    gap: 10,
+    gap: 8,
   },
   actionButton: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 12,
+    paddingVertical: 10,
     borderRadius: 10,
-    gap: 6,
-    minWidth: "45%",
+    gap: 4,
   },
   actionButtonSecondary: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 12,
+    paddingVertical: 10,
     borderRadius: 10,
-    gap: 6,
-    minWidth: "45%",
+    gap: 4,
     backgroundColor: "#f8f9fa",
     borderWidth: 1,
     borderColor: "#e0e0e0",
   },
   actionButtonText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "600",
     color: "#fff",
   },

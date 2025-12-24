@@ -37,6 +37,18 @@ export default function WorkOrderCompleteScreen() {
     try {
       const data = await workOrderService.getWorkOrder(wo_id);
       setWorkOrder(data);
+
+      // Auto-calculate labor hours based on start time
+      if (data.started_at) {
+        const startTime = new Date(data.started_at);
+        const currentTime = new Date();
+        const diffInMs = currentTime.getTime() - startTime.getTime();
+        const diffInHours = diffInMs / (1000 * 60 * 60);
+
+        // Round to 1 decimal place and ensure minimum of 0.1 hours
+        const calculatedHours = Math.max(0.1, Math.round(diffInHours * 10) / 10);
+        setLaborHours(calculatedHours.toString());
+      }
     } catch (error: any) {
       console.error("Error loading work order:", error);
       Alert.alert("Error", "Failed to load work order details", [
@@ -168,6 +180,17 @@ export default function WorkOrderCompleteScreen() {
                     Vehicle: {workOrder.vehicle.license_plate}
                   </Text>
                 )}
+                {workOrder.started_at && (
+                  <Text style={styles.summaryStartTime}>
+                    Started: {new Date(workOrder.started_at).toLocaleString('en-US', {
+                      month: 'short',
+                      day: 'numeric',
+                      hour: 'numeric',
+                      minute: '2-digit',
+                      hour12: true
+                    })}
+                  </Text>
+                )}
               </View>
             </View>
           </View>
@@ -178,11 +201,19 @@ export default function WorkOrderCompleteScreen() {
 
             {/* Labor Hours Input */}
             <View style={styles.inputContainer}>
-              <Text style={styles.label}>
-                Labor Hours <Text style={styles.required}>*</Text>
-              </Text>
+              <View style={styles.labelRow}>
+                <Text style={styles.label}>
+                  Labor Hours <Text style={styles.required}>*</Text>
+                </Text>
+                {workOrder.started_at && laborHours && (
+                  <View style={styles.autoCalculatedBadge}>
+                    <IconSymbol name="wand.and.stars" size={12} color="#6366F1" />
+                    <Text style={styles.autoCalculatedText}>Auto-calculated</Text>
+                  </View>
+                )}
+              </View>
               <View style={styles.inputWrapper}>
-                <IconSymbol name="clock" size={18} color="#666" />
+                <IconSymbol name="clock.fill" size={18} color="#6366F1" />
                 <TextInput
                   style={styles.input}
                   placeholder="e.g. 2.5"
@@ -193,7 +224,11 @@ export default function WorkOrderCompleteScreen() {
                   editable={!isSubmitting}
                 />
               </View>
-              <Text style={styles.helperText}>Enter hours worked on this order</Text>
+              <Text style={styles.helperText}>
+                {workOrder.started_at
+                  ? "Calculated from start time - you can edit if needed"
+                  : "Enter hours worked on this order"}
+              </Text>
             </View>
 
             {/* Parts Cost Input */}
@@ -348,6 +383,12 @@ const styles = StyleSheet.create({
     color: "#999",
     marginTop: 4,
   },
+  summaryStartTime: {
+    fontSize: 12,
+    color: "#6366F1",
+    marginTop: 6,
+    fontWeight: "600",
+  },
   formCard: {
     backgroundColor: "#fff",
     borderRadius: 12,
@@ -367,14 +408,33 @@ const styles = StyleSheet.create({
   inputContainer: {
     marginBottom: 20,
   },
+  labelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 8,
+  },
   label: {
     fontSize: 14,
     fontWeight: "600",
     color: "#1a1a1a",
-    marginBottom: 8,
   },
   required: {
     color: "#FF3B30",
+  },
+  autoCalculatedBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#EEF2FF",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    gap: 4,
+  },
+  autoCalculatedText: {
+    fontSize: 11,
+    color: "#6366F1",
+    fontWeight: "600",
   },
   inputWrapper: {
     flexDirection: "row",

@@ -79,6 +79,7 @@ const MAPPING = {
   'questionmark.circle.fill': 'help',
   'info.circle.fill': 'info',
   'arrow.right.square.fill': 'logout',
+  'wave.3.right': 'timeline',
 } as IconMapping;
 
 /**

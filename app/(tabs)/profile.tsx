@@ -1,19 +1,20 @@
-import { IconSymbol } from "@/components/ui/icon-symbol";
-import { useAuth } from "@/contexts/AuthContext";
-import { dashboardService, UserStats } from "@/services/dashboard.service";
-import { router } from "expo-router";
 import React, { useEffect, useState, useCallback } from "react";
 import {
   Alert,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
   RefreshControl,
-  ActivityIndicator,
 } from "react-native";
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { IconSymbol, Card, ListSkeleton } from "@/components/ui";
+import { useAuth } from "@/contexts/AuthContext";
+import { dashboardService, UserStats } from "@/services/dashboard.service";
+import { router } from "expo-router";
+import { COLORS, SPACING, TYPOGRAPHY, BORDER_RADIUS, SHADOWS } from '@/constants/design-system';
+import { logger } from '@/utils/logger';
 
 export default function ProfileScreen() {
   const { user, logout, isAuthenticated } = useAuth();
@@ -32,7 +33,7 @@ export default function ProfileScreen() {
       const stats = await dashboardService.getUserStats();
       setUserStats(stats);
     } catch (error) {
-      console.error('Error loading user stats:', error);
+      logger.error('Error loading user stats', error);
     } finally {
       setIsLoading(false);
     }
@@ -57,7 +58,7 @@ export default function ProfileScreen() {
             try {
               await logout();
             } catch (error) {
-              console.error('Logout error:', error);
+              logger.error('Logout error', error);
             }
           },
         },
@@ -77,24 +78,24 @@ export default function ProfileScreen() {
 
   if (isLoading) {
     return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#6366F1" />
-          <Text style={styles.loadingText}>Loading profile...</Text>
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <View style={styles.header}>
+          <Text style={styles.userName}>Profile</Text>
         </View>
+        <ListSkeleton count={4} />
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor="#6366F1"
+            tintColor={COLORS.primary[500]}
           />
         }
       >
@@ -133,30 +134,58 @@ export default function ProfileScreen() {
           </View>
         )}
 
+        {/* Activity Section */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Activity</Text>
+          <View style={styles.menuContainer}>
+            <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/scan-sessions')}>
+              <View style={styles.menuIconContainer}>
+                <IconSymbol name="wave.3.right" size={24} color={COLORS.warning.main} />
+              </View>
+              <View style={styles.menuContent}>
+                <Text style={styles.menuLabel}>My Scan Sessions</Text>
+                <Text style={styles.menuDescription}>View scan history and reports</Text>
+              </View>
+              <IconSymbol name="chevron.right" size={20} color={COLORS.text.tertiary} />
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/notifications')}>
+              <View style={styles.menuIconContainer}>
+                <IconSymbol name="bell.fill" size={24} color={COLORS.error.main} />
+              </View>
+              <View style={styles.menuContent}>
+                <Text style={styles.menuLabel}>Notifications</Text>
+                <Text style={styles.menuDescription}>Alerts and updates</Text>
+              </View>
+              <IconSymbol name="chevron.right" size={20} color={COLORS.text.tertiary} />
+            </TouchableOpacity>
+          </View>
+        </View>
+
         {/* Quick Actions */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Account</Text>
           <View style={styles.menuContainer}>
             <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/edit-profile')}>
               <View style={styles.menuIconContainer}>
-                <IconSymbol name="person.circle.fill" size={24} color="#007AFF" />
+                <IconSymbol name="person.circle.fill" size={24} color={COLORS.primary[500]} />
               </View>
               <View style={styles.menuContent}>
                 <Text style={styles.menuLabel}>Edit Profile</Text>
                 <Text style={styles.menuDescription}>Update your information</Text>
               </View>
-              <IconSymbol name="chevron.right" size={20} color="#999" />
+              <IconSymbol name="chevron.right" size={20} color={COLORS.text.tertiary} />
             </TouchableOpacity>
 
             <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/change-password')}>
               <View style={styles.menuIconContainer}>
-                <IconSymbol name="lock.fill" size={24} color="#5856D6" />
+                <IconSymbol name="lock.fill" size={24} color={COLORS.severity.medium} />
               </View>
               <View style={styles.menuContent}>
                 <Text style={styles.menuLabel}>Change Password</Text>
                 <Text style={styles.menuDescription}>Update security settings</Text>
               </View>
-              <IconSymbol name="chevron.right" size={20} color="#999" />
+              <IconSymbol name="chevron.right" size={20} color={COLORS.text.tertiary} />
             </TouchableOpacity>
           </View>
         </View>
@@ -167,13 +196,13 @@ export default function ProfileScreen() {
           <View style={styles.menuContainer}>
             <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/rfid-settings')}>
               <View style={styles.menuIconContainer}>
-                <IconSymbol name="antenna.radiowaves.left.and.right" size={24} color="#34C759" />
+                <IconSymbol name="antenna.radiowaves.left.and.right" size={24} color={COLORS.success.main} />
               </View>
               <View style={styles.menuContent}>
                 <Text style={styles.menuLabel}>RFID Scanner Settings</Text>
                 <Text style={styles.menuDescription}>Configure scanner options</Text>
               </View>
-              <IconSymbol name="chevron.right" size={20} color="#999" />
+              <IconSymbol name="chevron.right" size={20} color={COLORS.text.tertiary} />
             </TouchableOpacity>
           </View>
         </View>
@@ -184,24 +213,24 @@ export default function ProfileScreen() {
           <View style={styles.menuContainer}>
             <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/help-center')}>
               <View style={styles.menuIconContainer}>
-                <IconSymbol name="questionmark.circle.fill" size={24} color="#5856D6" />
+                <IconSymbol name="questionmark.circle.fill" size={24} color={COLORS.severity.medium} />
               </View>
               <View style={styles.menuContent}>
                 <Text style={styles.menuLabel}>Help Center</Text>
                 <Text style={styles.menuDescription}>FAQs and guides</Text>
               </View>
-              <IconSymbol name="chevron.right" size={20} color="#999" />
+              <IconSymbol name="chevron.right" size={20} color={COLORS.text.tertiary} />
             </TouchableOpacity>
 
             <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/terms-privacy')}>
               <View style={styles.menuIconContainer}>
-                <IconSymbol name="doc.text.fill" size={24} color="#999" />
+                <IconSymbol name="doc.text.fill" size={24} color={COLORS.text.tertiary} />
               </View>
               <View style={styles.menuContent}>
                 <Text style={styles.menuLabel}>Terms & Privacy</Text>
                 <Text style={styles.menuDescription}>Legal information</Text>
               </View>
-              <IconSymbol name="chevron.right" size={20} color="#999" />
+              <IconSymbol name="chevron.right" size={20} color={COLORS.text.tertiary} />
             </TouchableOpacity>
           </View>
         </View>
@@ -213,7 +242,7 @@ export default function ProfileScreen() {
             onPress={handleLogout}
             activeOpacity={0.8}
           >
-            <IconSymbol name="arrow.right.square.fill" size={24} color="#FF3B30" />
+            <IconSymbol name="arrow.right.square.fill" size={24} color={COLORS.error.main} />
             <Text style={styles.logoutButtonText}>Logout</Text>
           </TouchableOpacity>
         </View>
@@ -232,44 +261,30 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#f8f9fa",
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  loadingText: {
-    marginTop: 12,
-    fontSize: 16,
-    color: '#666',
+    backgroundColor: COLORS.background,
   },
   header: {
     alignItems: "center",
-    padding: 32,
-    paddingTop: 20,
+    padding: SPACING.xxxl,
+    paddingTop: SPACING.xl,
   },
   avatarContainer: {
     position: "relative",
-    marginBottom: 16,
+    marginBottom: SPACING.lg,
   },
   avatar: {
     width: 100,
     height: 100,
-    borderRadius: 50,
-    backgroundColor: "#6366F1",
+    borderRadius: BORDER_RADIUS.full,
+    backgroundColor: COLORS.primary[500],
     justifyContent: "center",
     alignItems: "center",
-    shadowColor: "#6366F1",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
-    elevation: 8,
+    ...SHADOWS.lg,
   },
   avatarText: {
-    fontSize: 36,
-    fontWeight: "700",
-    color: "#fff",
+    fontSize: TYPOGRAPHY.fontSize.xxxl + 4,
+    fontWeight: TYPOGRAPHY.fontWeight.bold,
+    color: COLORS.surface,
   },
   statusDot: {
     position: "absolute",
@@ -277,151 +292,133 @@ const styles = StyleSheet.create({
     right: 5,
     width: 20,
     height: 20,
-    borderRadius: 10,
-    backgroundColor: "#34C759",
+    borderRadius: BORDER_RADIUS.full,
+    backgroundColor: COLORS.success.main,
     borderWidth: 3,
-    borderColor: "#f8f9fa",
+    borderColor: COLORS.background,
   },
   userName: {
-    fontSize: 28,
-    fontWeight: "700",
-    color: "#1a1a1a",
-    marginBottom: 4,
+    fontSize: TYPOGRAPHY.fontSize.xxl + 4,
+    fontWeight: TYPOGRAPHY.fontWeight.bold,
+    color: COLORS.text.primary,
+    marginBottom: SPACING.xs,
   },
   userRole: {
-    fontSize: 16,
-    color: "#6366F1",
-    fontWeight: "600",
-    marginBottom: 4,
+    fontSize: TYPOGRAPHY.fontSize.md,
+    color: COLORS.primary[500],
+    fontWeight: TYPOGRAPHY.fontWeight.semibold,
+    marginBottom: SPACING.xs,
   },
   userDepot: {
-    fontSize: 14,
-    color: "#666",
+    fontSize: TYPOGRAPHY.fontSize.md,
+    color: COLORS.text.secondary,
   },
   statsContainer: {
     flexDirection: "row",
-    paddingHorizontal: 20,
-    gap: 12,
-    marginBottom: 24,
+    paddingHorizontal: SPACING.xl,
+    gap: SPACING.md,
+    marginBottom: SPACING.xxl,
   },
   statCard: {
     flex: 1,
-    backgroundColor: "#fff",
-    padding: 12,
-    borderRadius: 12,
+    backgroundColor: COLORS.surface,
+    padding: SPACING.md,
+    borderRadius: BORDER_RADIUS.lg,
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 2,
+    ...SHADOWS.sm,
     height: 95,
   },
   statValue: {
-    fontSize: 24,
-    fontWeight: "700",
-    color: "#6366F1",
-    marginBottom: 4,
+    fontSize: TYPOGRAPHY.fontSize.xxl,
+    fontWeight: TYPOGRAPHY.fontWeight.bold,
+    color: COLORS.primary[500],
+    marginBottom: SPACING.xs,
   },
   statLabel: {
-    fontSize: 11,
-    color: "#666",
+    fontSize: TYPOGRAPHY.fontSize.xs,
+    color: COLORS.text.secondary,
     textAlign: "center",
-    marginBottom: 8,
+    marginBottom: SPACING.sm,
     lineHeight: 14,
   },
-  statChange: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  statChangeText: {
-    fontSize: 10,
-    color: "#10B981",
-    fontWeight: "600",
-  },
   section: {
-    paddingHorizontal: 20,
-    marginBottom: 24,
+    paddingHorizontal: SPACING.xl,
+    marginBottom: SPACING.xxl,
   },
   sectionTitle: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: "#1a1a1a",
-    marginBottom: 12,
+    fontSize: TYPOGRAPHY.fontSize.xl,
+    fontWeight: TYPOGRAPHY.fontWeight.bold,
+    color: COLORS.text.primary,
+    marginBottom: SPACING.md,
   },
   menuContainer: {
-    backgroundColor: "#fff",
-    borderRadius: 12,
+    backgroundColor: COLORS.surface,
+    borderRadius: BORDER_RADIUS.lg,
     overflow: "hidden",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 2,
+    ...SHADOWS.sm,
   },
   menuItem: {
     flexDirection: "row",
     alignItems: "center",
-    padding: 16,
+    padding: SPACING.lg,
     borderBottomWidth: 1,
-    borderBottomColor: "#f0f0f0",
+    borderBottomColor: COLORS.border,
   },
   menuIconContainer: {
     width: 40,
     height: 40,
-    borderRadius: 20,
-    backgroundColor: "#f8f9fa",
+    borderRadius: BORDER_RADIUS.full,
+    backgroundColor: COLORS.background,
     justifyContent: "center",
     alignItems: "center",
-    marginRight: 12,
+    marginRight: SPACING.md,
   },
   menuContent: {
     flex: 1,
   },
   menuLabel: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#1a1a1a",
+    fontSize: TYPOGRAPHY.fontSize.md,
+    fontWeight: TYPOGRAPHY.fontWeight.semibold,
+    color: COLORS.text.primary,
     marginBottom: 2,
   },
   menuDescription: {
-    fontSize: 13,
-    color: "#666",
+    fontSize: TYPOGRAPHY.fontSize.sm,
+    color: COLORS.text.secondary,
   },
   logoutButton: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#fff",
-    padding: 16,
-    borderRadius: 12,
-    gap: 12,
+    backgroundColor: COLORS.surface,
+    padding: SPACING.lg,
+    borderRadius: BORDER_RADIUS.lg,
+    gap: SPACING.md,
     borderWidth: 2,
-    borderColor: "#FF3B30",
+    borderColor: COLORS.error.main,
   },
   logoutButtonText: {
-    fontSize: 18,
-    fontWeight: "600",
-    color: "#FF3B30",
+    fontSize: TYPOGRAPHY.fontSize.lg,
+    fontWeight: TYPOGRAPHY.fontWeight.semibold,
+    color: COLORS.error.main,
   },
   footer: {
     alignItems: "center",
-    paddingVertical: 32,
+    paddingVertical: SPACING.xxxl,
   },
   footerText: {
-    fontSize: 14,
-    color: "#999",
-    marginBottom: 4,
+    fontSize: TYPOGRAPHY.fontSize.md,
+    color: COLORS.text.tertiary,
+    marginBottom: SPACING.xs,
   },
   footerVersion: {
-    fontSize: 12,
-    color: "#ccc",
-    marginBottom: 4,
+    fontSize: TYPOGRAPHY.fontSize.sm,
+    color: COLORS.gray[300],
+    marginBottom: SPACING.xs,
   },
   footerCopyright: {
-    fontSize: 12,
-    color: "#ccc",
+    fontSize: TYPOGRAPHY.fontSize.sm,
+    color: COLORS.gray[300],
   },
 });

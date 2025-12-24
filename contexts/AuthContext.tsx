@@ -55,6 +55,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       'work-order-details',
       'work-order-complete',
       'work-order-edit',
+      'vehicle-details',
+      'scan-session-details',
+      'scan-sessions',
     ];
     const isAllowedRoute = allowedRoutes.includes(currentRoute || '');
 

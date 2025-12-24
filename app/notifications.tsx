@@ -5,22 +5,25 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  SafeAreaView,
   FlatList,
   RefreshControl,
-  ActivityIndicator,
   Alert,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { IconSymbol } from '@/components/ui/icon-symbol';
+import { EmptyState, ListSkeleton } from '@/components/ui';
 import { router } from 'expo-router';
-import { notificationService, Notification } from '@/services/notification.service';
+import { notificationService, Notification, NotificationStats } from '@/services/notification.service';
 import { useAuth } from '@/contexts/AuthContext';
+import { COLORS, SPACING, TYPOGRAPHY, BORDER_RADIUS, SHADOWS } from '@/constants/design-system';
+import { logger } from '@/utils/logger';
 
-type FilterType = 'all' | 'unread' | 'critical' | 'high' | 'medium' | 'low';
+type FilterType = 'all' | 'unread' | 'acknowledged' | 'resolved' | 'critical' | 'high' | 'medium' | 'low';
 
 export default function NotificationsScreen() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const [allNotifications, setAllNotifications] = useState<Notification[]>([]);
+  const [stats, setStats] = useState<NotificationStats | null>(null);
   const [filter, setFilter] = useState<FilterType>('all');
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -33,10 +36,14 @@ export default function NotificationsScreen() {
 
   const loadNotifications = async () => {
     try {
-      const response = await notificationService.getNotifications({ per_page: 500 });
-      setAllNotifications(response.data);
+      const [notificationsResponse, statsResponse] = await Promise.all([
+        notificationService.getNotifications({ per_page: 500 }),
+        notificationService.getStats(user?.depot_id),
+      ]);
+      setAllNotifications(notificationsResponse.data);
+      setStats(statsResponse);
     } catch (error) {
-      console.error('Error loading notifications:', error);
+      logger.error('Error loading notifications', error);
     } finally {
       setIsLoading(false);
     }
@@ -54,9 +61,13 @@ export default function NotificationsScreen() {
 
     if (filter === 'unread') {
       filtered = filtered.filter(n => n.status === 'new');
+    } else if (filter === 'acknowledged') {
+      filtered = filtered.filter(n => n.status === 'acknowledged');
+    } else if (filter === 'resolved') {
+      filtered = filtered.filter(n => n.status === 'resolved');
     } else if (filter !== 'all') {
       // Filter by severity
-      filtered = filtered.filter(n => n.severity === filter);
+      filtered = filtered.filter(n => n.severity === filter && n.status !== 'resolved');
     }
 
     return filtered;
@@ -67,10 +78,12 @@ export default function NotificationsScreen() {
     return {
       all: allNotifications.length,
       unread: allNotifications.filter(n => n.status === 'new').length,
-      critical: allNotifications.filter(n => n.severity === 'critical').length,
-      high: allNotifications.filter(n => n.severity === 'high').length,
-      medium: allNotifications.filter(n => n.severity === 'medium').length,
-      low: allNotifications.filter(n => n.severity === 'low').length,
+      acknowledged: allNotifications.filter(n => n.status === 'acknowledged').length,
+      resolved: allNotifications.filter(n => n.status === 'resolved').length,
+      critical: allNotifications.filter(n => n.severity === 'critical' && n.status !== 'resolved').length,
+      high: allNotifications.filter(n => n.severity === 'high' && n.status !== 'resolved').length,
+      medium: allNotifications.filter(n => n.severity === 'medium' && n.status !== 'resolved').length,
+      low: allNotifications.filter(n => n.severity === 'low' && n.status !== 'resolved').length,
     };
   }, [allNotifications]);
 
@@ -145,12 +158,14 @@ export default function NotificationsScreen() {
         await notificationService.acknowledge(notification.notification_id);
         loadNotifications();
       } catch (error) {
-        console.error('Error acknowledging notification:', error);
+        logger.error('Error acknowledging notification', error);
       }
     }
 
-    // Could navigate to notification detail screen here
-    // router.push(`/notifications/${notification.notification_id}`);
+    // Navigate to vehicle details if notification has a vehicle
+    if (notification.vehicle) {
+      router.push(`/vehicle-details?vehicle_id=${notification.vehicle.vehicle_id}`);
+    }
   };
 
   const renderNotificationCard = useCallback(({ item: notification }: { item: Notification }) => (
@@ -162,35 +177,60 @@ export default function NotificationsScreen() {
       activeOpacity={0.7}
       onPress={() => handleNotificationPress(notification)}
     >
-      <View
-        style={[
-          styles.notificationIcon,
-          { backgroundColor: getSeverityColor(notification.severity) + '20' },
-        ]}
-      >
-        <IconSymbol
-          name={getSeverityIcon(notification.severity) as any}
-          size={24}
-          color={getSeverityColor(notification.severity)}
-        />
-      </View>
       <View style={styles.notificationContent}>
+        {/* Header with icon and title inline */}
         <View style={styles.notificationHeader}>
+          <View
+            style={[
+              styles.notificationIconInline,
+              { backgroundColor: getSeverityColor(notification.severity) + '20' },
+            ]}
+          >
+            <IconSymbol
+              name={getSeverityIcon(notification.severity) as any}
+              size={20}
+              color={getSeverityColor(notification.severity)}
+            />
+          </View>
           <Text style={styles.notificationTitle}>{notification.title}</Text>
           {notification.status === 'new' && <View style={styles.unreadDot} />}
         </View>
+
+        {/* Description with full width */}
         <Text style={styles.notificationDescription}>
           {notification.message}
         </Text>
-        {notification.vehicle && (
-          <View style={styles.vehicleTag}>
-            <IconSymbol name="car.fill" size={12} color="#666" />
-            <Text style={styles.vehicleTagText}>{notification.vehicle.license_plate}</Text>
-          </View>
-        )}
+
+        {/* Meta tags with full width */}
+        <View style={styles.metaTags}>
+          {notification.vehicle && (
+            <View style={styles.vehicleTag}>
+              <IconSymbol name="car.fill" size={12} color="#1976d2" />
+              <Text style={styles.vehicleTagText}>{notification.vehicle.license_plate}</Text>
+            </View>
+          )}
+          {notification.depot && (
+            <View style={styles.depotTag}>
+              <IconSymbol name="location.fill" size={12} color="#7b1fa2" />
+              <Text style={styles.depotTagText}>{notification.depot.depot_name}</Text>
+            </View>
+          )}
+        </View>
+
+        {/* Footer with full width */}
         <View style={styles.notificationFooter}>
           <IconSymbol name="clock.fill" size={12} color="#999" />
           <Text style={styles.notificationTime}>{getTimeAgo(notification.created_at)}</Text>
+          {notification.status === 'acknowledged' && (
+            <View style={styles.statusBadge}>
+              <Text style={styles.statusBadgeText}>Acknowledged</Text>
+            </View>
+          )}
+          {notification.status === 'resolved' && (
+            <View style={[styles.statusBadge, styles.statusBadgeResolved]}>
+              <Text style={[styles.statusBadgeText, styles.statusBadgeResolvedText]}>Resolved</Text>
+            </View>
+          )}
           <View style={[styles.severityBadge, { backgroundColor: getSeverityColor(notification.severity) }]}>
             <Text style={styles.severityBadgeText}>
               {notification.severity.toUpperCase()}
@@ -221,6 +261,28 @@ export default function NotificationsScreen() {
         </TouchableOpacity>
       </View>
 
+      {/* Stats Overview */}
+      {stats && (
+        <View style={styles.statsContainer}>
+          <View style={styles.statCard}>
+            <Text style={styles.statValue}>{stats.new}</Text>
+            <Text style={styles.statLabel}>New</Text>
+          </View>
+          <View style={styles.statCard}>
+            <Text style={styles.statValue}>{stats.by_severity.critical}</Text>
+            <Text style={styles.statLabel}>Critical</Text>
+          </View>
+          <View style={styles.statCard}>
+            <Text style={styles.statValue}>{stats.by_severity.high}</Text>
+            <Text style={styles.statLabel}>High</Text>
+          </View>
+          <View style={styles.statCard}>
+            <Text style={styles.statValue}>{stats.resolved}</Text>
+            <Text style={styles.statLabel}>Resolved</Text>
+          </View>
+        </View>
+      )}
+
       {/* Filters */}
       <ScrollView
         horizontal
@@ -231,6 +293,8 @@ export default function NotificationsScreen() {
         {[
           { key: 'all' as FilterType, label: 'All', count: filterCounts.all },
           { key: 'unread' as FilterType, label: 'Unread', count: filterCounts.unread },
+          { key: 'acknowledged' as FilterType, label: 'Acknowledged', count: filterCounts.acknowledged },
+          { key: 'resolved' as FilterType, label: 'Resolved', count: filterCounts.resolved },
           { key: 'critical' as FilterType, label: 'Critical', count: filterCounts.critical },
           { key: 'high' as FilterType, label: 'High', count: filterCounts.high },
           { key: 'medium' as FilterType, label: 'Medium', count: filterCounts.medium },
@@ -276,28 +340,32 @@ export default function NotificationsScreen() {
   ), [filterCounts, filter]);
 
   const ListEmptyComponent = useCallback(() => (
-    <View style={styles.emptyState}>
-      <IconSymbol name="bell.slash.fill" size={64} color="#ddd" />
-      <Text style={styles.emptyStateTitle}>No Notifications</Text>
-      <Text style={styles.emptyStateText}>
-        You're all caught up! Check back later for updates.
-      </Text>
-    </View>
+    <EmptyState
+      icon="bell.slash.fill"
+      title="No Notifications"
+      description="You're all caught up! Check back later for updates."
+    />
   ), []);
 
   if (isLoading) {
     return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#007AFF" />
-          <Text style={styles.loadingText}>Loading notifications...</Text>
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <View style={styles.header}>
+          <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+            <IconSymbol name="chevron.left" size={24} color={COLORS.primary[500]} />
+          </TouchableOpacity>
+          <View style={styles.headerContent}>
+            <Text style={styles.headerTitle}>Notifications</Text>
+          </View>
+          <View style={{ width: 44 }} />
         </View>
+        <ListSkeleton count={6} />
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <FlatList
         data={filteredNotifications}
         renderItem={renderNotificationCard}
@@ -327,30 +395,20 @@ export default function NotificationsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8f9fa',
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  loadingText: {
-    marginTop: 12,
-    fontSize: 16,
-    color: '#666',
+    backgroundColor: COLORS.background,
   },
   listContentContainer: {
-    paddingBottom: 20,
+    paddingBottom: SPACING.xl,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: '#fff',
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.md,
+    backgroundColor: COLORS.surface,
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: COLORS.border,
   },
   backButton: {
     width: 44,
@@ -392,6 +450,34 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#007AFF',
     fontWeight: '600',
+  },
+  statsContainer: {
+    flexDirection: 'row',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    gap: 12,
+    backgroundColor: '#fff',
+    borderBottomWidth: 1,
+    borderBottomColor: '#f0f0f0',
+  },
+  statCard: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    backgroundColor: '#f8f9fa',
+    borderRadius: 8,
+  },
+  statValue: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#1a1a1a',
+    marginBottom: 4,
+  },
+  statLabel: {
+    fontSize: 11,
+    color: '#666',
+    textAlign: 'center',
   },
   filterContainer: {
     maxHeight: 44,
@@ -445,7 +531,6 @@ const styles = StyleSheet.create({
     color: '#fff',
   },
   notificationCard: {
-    flexDirection: 'row',
     backgroundColor: '#fff',
     borderRadius: 12,
     padding: 16,
@@ -461,28 +546,28 @@ const styles = StyleSheet.create({
     borderLeftWidth: 4,
     borderLeftColor: '#007AFF',
   },
-  notificationIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-  },
   notificationContent: {
     flex: 1,
   },
   notificationHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 4,
+    marginBottom: 8,
+    gap: 8,
+  },
+  notificationIconInline: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   notificationTitle: {
     fontSize: 16,
     fontWeight: '700',
     color: '#1a1a1a',
     flex: 1,
+    lineHeight: 20,
   },
   unreadDot: {
     width: 8,
@@ -497,20 +582,38 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginBottom: 8,
   },
+  metaTags: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 8,
+  },
   vehicleTag: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#f0f0f0',
+    backgroundColor: '#e3f2fd',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
-    alignSelf: 'flex-start',
-    marginBottom: 8,
   },
   vehicleTagText: {
     fontSize: 12,
-    color: '#666',
+    color: '#1976d2',
+    fontWeight: '600',
+  },
+  depotTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#f3e5f5',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  depotTagText: {
+    fontSize: 12,
+    color: '#7b1fa2',
     fontWeight: '600',
   },
   notificationFooter: {
@@ -532,6 +635,23 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700',
     color: '#fff',
+  },
+  statusBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+    backgroundColor: '#f0f0f0',
+  },
+  statusBadgeText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#666',
+  },
+  statusBadgeResolved: {
+    backgroundColor: '#e8f5e9',
+  },
+  statusBadgeResolvedText: {
+    color: '#2e7d32',
   },
   emptyState: {
     alignItems: 'center',

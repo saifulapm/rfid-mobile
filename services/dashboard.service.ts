@@ -32,6 +32,7 @@ export interface UserStats {
   success_rate: string;
   work_orders_completed: number;
   exceptions_found: number;
+  total_vehicles_scanned: number;
 }
 
 export const dashboardService = {

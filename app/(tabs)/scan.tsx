@@ -993,7 +993,7 @@ const styles = StyleSheet.create({
   truckOutline: {
     position: "absolute",
     top: 20,
-    left: "40%",
+    left: "45%",
     width: "20%",
   },
   truckCab: {

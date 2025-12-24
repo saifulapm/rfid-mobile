@@ -15,8 +15,9 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import DateTimePicker from "@react-native-community/datetimepicker";
 
-type Priority = "high" | "medium" | "low";
+type Priority = "urgent" | "high" | "medium" | "low";
 
 export default function WorkOrderEditScreen() {
   const { wo_id } = useLocalSearchParams<{ wo_id: string }>();
@@ -28,6 +29,9 @@ export default function WorkOrderEditScreen() {
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState<Priority>("medium");
   const [scheduledDate, setScheduledDate] = useState("");
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [showTimePicker, setShowTimePicker] = useState(false);
+  const [dateValue, setDateValue] = useState(new Date());
 
   useEffect(() => {
     if (wo_id) {
@@ -44,6 +48,13 @@ export default function WorkOrderEditScreen() {
       setDescription(data.description || "");
       setPriority((data.priority?.toLowerCase() as Priority) || "medium");
       setScheduledDate(data.scheduled_date || "");
+
+      // Set date picker value
+      if (data.scheduled_date) {
+        // Try to parse as datetime, fallback to date only
+        const parsedDate = new Date(data.scheduled_date);
+        setDateValue(parsedDate);
+      }
     } catch (error: any) {
       console.error("Error loading work order:", error);
       Alert.alert("Error", "Failed to load work order details", [
@@ -66,7 +77,13 @@ export default function WorkOrderEditScreen() {
     }
 
     if (!scheduledDate || scheduledDate.trim().length === 0) {
-      Alert.alert("Validation Error", "Scheduled date is required");
+      Alert.alert("Validation Error", "Scheduled date and time are required");
+      return false;
+    }
+
+    // Check if time component is included
+    if (!scheduledDate.includes(' ')) {
+      Alert.alert("Validation Error", "Please select both date and time");
       return false;
     }
 
@@ -90,7 +107,7 @@ export default function WorkOrderEditScreen() {
             try {
               const data = {
                 description: description.trim(),
-                priority: priority.charAt(0).toUpperCase() + priority.slice(1),
+                priority: priority.toLowerCase(),
                 scheduled_date: scheduledDate.trim(),
               };
 
@@ -111,8 +128,79 @@ export default function WorkOrderEditScreen() {
     );
   };
 
+  const handleDateChange = (event: any, selectedDate?: Date) => {
+    if (Platform.OS === "android") {
+      setShowDatePicker(false);
+      // On Android, show time picker after date is selected
+      if (selectedDate) {
+        setDateValue(selectedDate);
+        setTimeout(() => setShowTimePicker(true), 100);
+      }
+    } else {
+      // On iOS, just update the date value
+      if (selectedDate) {
+        setDateValue(selectedDate);
+      }
+    }
+  };
+
+  const handleTimeChange = (event: any, selectedTime?: Date) => {
+    setShowTimePicker(false);
+
+    if (selectedTime) {
+      setDateValue(selectedTime);
+      // Format datetime to YYYY-MM-DD HH:mm:ss (local time)
+      const year = selectedTime.getFullYear();
+      const month = String(selectedTime.getMonth() + 1).padStart(2, '0');
+      const day = String(selectedTime.getDate()).padStart(2, '0');
+      const hours = String(selectedTime.getHours()).padStart(2, '0');
+      const minutes = String(selectedTime.getMinutes()).padStart(2, '0');
+      const seconds = '00';
+      const formatted = `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
+      setScheduledDate(formatted);
+    }
+  };
+
+  const formatDisplayDateTime = (dateStr: string): string => {
+    if (!dateStr) return "Select date and time";
+
+    try {
+      const date = new Date(dateStr);
+
+      // Check if valid date
+      if (isNaN(date.getTime())) {
+        return dateStr;
+      }
+
+      // Format date part: Jan 15, 2025
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const month = months[date.getMonth()];
+      const day = date.getDate();
+      const year = date.getFullYear();
+
+      // If it has time component, format time as well
+      if (dateStr.includes(' ') || dateStr.includes('T')) {
+        let hours = date.getHours();
+        const minutes = date.getMinutes();
+        const ampm = hours >= 12 ? 'PM' : 'AM';
+        hours = hours % 12;
+        hours = hours ? hours : 12; // 0 should be 12
+        const minutesStr = minutes < 10 ? '0' + minutes : minutes;
+
+        return `${month} ${day}, ${year} at ${hours}:${minutesStr} ${ampm}`;
+      }
+
+      // If it's just a date, indicate time needs to be set
+      return `${month} ${day}, ${year} (tap to add time)`;
+    } catch (error) {
+      return dateStr;
+    }
+  };
+
   const getPriorityColor = (p: Priority): string => {
     switch (p) {
+      case "urgent":
+        return "#DC2626";
       case "high":
         return "#FF3B30";
       case "medium":
@@ -214,8 +302,12 @@ export default function WorkOrderEditScreen() {
               <Text style={styles.label}>
                 Priority <Text style={styles.required}>*</Text>
               </Text>
-              <View style={styles.priorityContainer}>
-                {(["high", "medium", "low"] as Priority[]).map((p) => (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.priorityContainer}
+              >
+                {(["urgent", "high", "medium", "low"] as Priority[]).map((p) => (
                   <TouchableOpacity
                     key={p}
                     style={[
@@ -239,28 +331,89 @@ export default function WorkOrderEditScreen() {
                     </Text>
                   </TouchableOpacity>
                 ))}
-              </View>
+              </ScrollView>
               <Text style={styles.helperText}>Select work order priority level</Text>
             </View>
 
-            {/* Scheduled Date Input */}
+            {/* Scheduled Date & Time Input */}
             <View style={styles.inputContainer}>
               <Text style={styles.label}>
-                Scheduled Date <Text style={styles.required}>*</Text>
+                Scheduled Date & Time <Text style={styles.required}>*</Text>
               </Text>
-              <View style={styles.inputWrapper}>
-                <IconSymbol name="calendar" size={18} color="#666" />
-                <TextInput
-                  style={styles.input}
-                  placeholder="YYYY-MM-DD"
-                  placeholderTextColor="#999"
-                  value={scheduledDate}
-                  onChangeText={setScheduledDate}
-                  editable={!isSubmitting}
-                />
-              </View>
-              <Text style={styles.helperText}>Format: YYYY-MM-DD (e.g. 2025-01-15)</Text>
+              <TouchableOpacity
+                style={[styles.inputWrapper, styles.dateInputWrapper]}
+                onPress={() => setShowDatePicker(true)}
+                disabled={isSubmitting}
+                activeOpacity={0.7}
+              >
+                <IconSymbol name="calendar" size={20} color="#6366F1" />
+                <View style={styles.dateTextContainer}>
+                  <Text style={[styles.dateText, { color: scheduledDate ? "#1a1a1a" : "#999" }]}>
+                    {formatDisplayDateTime(scheduledDate)}
+                  </Text>
+                </View>
+                <IconSymbol name="chevron.right" size={16} color="#999" />
+              </TouchableOpacity>
+              <Text style={styles.helperText}>Tap to select date and time</Text>
             </View>
+
+            {/* Date Picker */}
+            {showDatePicker && (
+              <DateTimePicker
+                value={dateValue}
+                mode="date"
+                display={Platform.OS === "ios" ? "spinner" : "default"}
+                onChange={handleDateChange}
+                minimumDate={new Date()}
+              />
+            )}
+
+            {/* Time Picker */}
+            {showTimePicker && (
+              <DateTimePicker
+                value={dateValue}
+                mode="time"
+                display={Platform.OS === "ios" ? "spinner" : "default"}
+                onChange={handleTimeChange}
+              />
+            )}
+
+            {/* iOS Date/Time Picker Done Buttons */}
+            {showDatePicker && Platform.OS === "ios" && (
+              <View style={styles.datePickerButtons}>
+                <TouchableOpacity
+                  style={[styles.datePickerButton, { backgroundColor: "#999" }]}
+                  onPress={() => {
+                    setShowDatePicker(false);
+                    setShowTimePicker(true);
+                  }}
+                >
+                  <Text style={styles.datePickerButtonText}>Next (Time)</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
+            {showTimePicker && Platform.OS === "ios" && (
+              <View style={styles.datePickerButtons}>
+                <TouchableOpacity
+                  style={styles.datePickerButton}
+                  onPress={() => {
+                    setShowTimePicker(false);
+                    // Format the final datetime
+                    const year = dateValue.getFullYear();
+                    const month = String(dateValue.getMonth() + 1).padStart(2, '0');
+                    const day = String(dateValue.getDate()).padStart(2, '0');
+                    const hours = String(dateValue.getHours()).padStart(2, '0');
+                    const minutes = String(dateValue.getMinutes()).padStart(2, '0');
+                    const seconds = '00';
+                    const formatted = `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
+                    setScheduledDate(formatted);
+                  }}
+                >
+                  <Text style={styles.datePickerButtonText}>Done</Text>
+                </TouchableOpacity>
+              </View>
+            )}
 
             {/* Save Button */}
             <TouchableOpacity
@@ -415,7 +568,7 @@ const styles = StyleSheet.create({
   },
   textareaWrapper: {
     alignItems: "flex-start",
-    paddingVertical: 12,
+    paddingVertical: 8,
   },
   textareaIcon: {
     marginTop: 2,
@@ -424,6 +577,17 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     color: "#1a1a1a",
+  },
+  dateInputWrapper: {
+    paddingVertical: 14,
+  },
+  dateTextContainer: {
+    flex: 1,
+    justifyContent: "center",
+  },
+  dateText: {
+    fontSize: 14,
+    fontWeight: "500",
   },
   textarea: {
     minHeight: 80,
@@ -437,9 +601,10 @@ const styles = StyleSheet.create({
   priorityContainer: {
     flexDirection: "row",
     gap: 10,
+    paddingRight: 16,
   },
   priorityChip: {
-    flex: 1,
+    minWidth: 90,
     paddingVertical: 12,
     paddingHorizontal: 16,
     borderRadius: 12,
@@ -449,7 +614,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   priorityChipText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "600",
     color: "#666",
   },
@@ -471,6 +636,22 @@ const styles = StyleSheet.create({
   },
   submitButtonText: {
     fontSize: 16,
+    fontWeight: "600",
+    color: "#fff",
+  },
+  datePickerButtons: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    paddingVertical: 8,
+  },
+  datePickerButton: {
+    paddingHorizontal: 20,
+    paddingVertical: 8,
+    backgroundColor: "#6366F1",
+    borderRadius: 8,
+  },
+  datePickerButtonText: {
+    fontSize: 14,
     fontWeight: "600",
     color: "#fff",
   },

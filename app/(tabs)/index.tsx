@@ -7,15 +7,17 @@ import {
   TouchableOpacity,
   Dimensions,
   RefreshControl,
-  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { IconSymbol } from '@/components/ui/icon-symbol';
+import { Card, ListSkeleton } from '@/components/ui';
 import { router } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { useDataCache } from '@/contexts/DataCacheContext';
-import { dashboardService, DashboardStats, RecentActivity, DashboardAlert } from '@/services/dashboard.service';
+import { dashboardService, DashboardStats, RecentActivity, DashboardAlert, UserStats } from '@/services/dashboard.service';
 import { notificationService } from '@/services/notification.service';
+import { COLORS, SPACING, TYPOGRAPHY, BORDER_RADIUS, SHADOWS } from '@/constants/design-system';
+import { logger } from '@/utils/logger';
 
 const { width } = Dimensions.get('window');
 
@@ -23,6 +25,7 @@ export default function DashboardScreen() {
   const { user, isAuthenticated } = useAuth();
   const { getCachedData, setCachedData, isCacheValid } = useDataCache();
   const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [userStats, setUserStats] = useState<UserStats | null>(null);
   const [alerts, setAlerts] = useState<DashboardAlert[]>([]);
   const [activities, setActivities] = useState<RecentActivity[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -43,6 +46,7 @@ export default function DashboardScreen() {
     if (!forceRefresh && isCacheValid('dashboard', CACHE_DURATION)) {
       const cached = getCachedData<{
         stats: DashboardStats;
+        userStats: UserStats;
         alerts: DashboardAlert[];
         activities: RecentActivity[];
         unreadCount: number;
@@ -50,6 +54,7 @@ export default function DashboardScreen() {
 
       if (cached?.data) {
         setStats(cached.data.stats);
+        setUserStats(cached.data.userStats);
         setAlerts(cached.data.alerts);
         setActivities(cached.data.activities);
         setUnreadCount(cached.data.unreadCount);
@@ -60,8 +65,9 @@ export default function DashboardScreen() {
 
     try {
       // Load data with individual error handling to prevent one failure from breaking everything
-      const [statsData, alertsData, activitiesData, notificationData] = await Promise.allSettled([
+      const [statsData, userStatsData, alertsData, activitiesData, notificationData] = await Promise.allSettled([
         dashboardService.getStats(),
+        dashboardService.getUserStats(),
         dashboardService.getAlerts(),
         dashboardService.getRecentActivity(4),
         notificationService.getNotifications({ status: 'new' }),
@@ -71,14 +77,21 @@ export default function DashboardScreen() {
       if (statsData.status === 'fulfilled') {
         setStats(statsData.value);
       } else {
-        console.error('Error loading stats:', statsData.reason);
+        logger.error('Error loading dashboard stats', statsData.reason);
+      }
+
+      // Set user stats if successful
+      if (userStatsData.status === 'fulfilled') {
+        setUserStats(userStatsData.value);
+      } else {
+        logger.error('Error loading user stats', userStatsData.reason);
       }
 
       // Set alerts if successful
       if (alertsData.status === 'fulfilled') {
         setAlerts(alertsData.value);
       } else {
-        console.error('Error loading alerts:', alertsData.reason);
+        logger.error('Error loading dashboard alerts', alertsData.reason);
         setAlerts([]);
       }
 
@@ -86,7 +99,7 @@ export default function DashboardScreen() {
       if (activitiesData.status === 'fulfilled') {
         setActivities(activitiesData.value);
       } else {
-        console.error('Error loading activities:', activitiesData.reason);
+        logger.error('Error loading recent activities', activitiesData.reason);
         setActivities([]);
       }
 
@@ -94,7 +107,7 @@ export default function DashboardScreen() {
       if (notificationData.status === 'fulfilled') {
         setUnreadCount(notificationData.value.unread_count);
       } else {
-        console.error('Error loading notifications:', notificationData.reason);
+        logger.error('Error loading notifications count', notificationData.reason);
         setUnreadCount(0);
       }
 
@@ -102,13 +115,14 @@ export default function DashboardScreen() {
       if (statsData.status === 'fulfilled') {
         setCachedData('dashboard', {
           stats: statsData.value,
+          userStats: userStatsData.status === 'fulfilled' ? userStatsData.value : null,
           alerts: alertsData.status === 'fulfilled' ? alertsData.value : [],
           activities: activitiesData.status === 'fulfilled' ? activitiesData.value : [],
           unreadCount: notificationData.status === 'fulfilled' ? notificationData.value.unread_count : 0,
         });
       }
     } catch (error) {
-      console.error('Error loading dashboard:', error);
+      logger.error('Error loading dashboard data', error);
     } finally {
       setIsLoading(false);
     }
@@ -123,10 +137,13 @@ export default function DashboardScreen() {
   if (isLoading) {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#6366F1" />
-          <Text style={styles.loadingText}>Loading dashboard...</Text>
+        <View style={styles.header}>
+          <View>
+            <Text style={styles.greeting}>Welcome back,</Text>
+            <Text style={styles.userName}>{user?.name || 'User'}</Text>
+          </View>
         </View>
+        <ListSkeleton count={4} />
       </SafeAreaView>
     );
   }
@@ -204,6 +221,38 @@ export default function DashboardScreen() {
           </View>
         )}
 
+        {/* User Performance Stats */}
+        {userStats && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Your Performance</Text>
+            <View style={styles.performanceContainer}>
+              <View style={styles.performanceCard}>
+                <IconSymbol name="qrcode.viewfinder" size={24} color="#6366F1" />
+                <Text style={styles.performanceValue}>{userStats.scans_completed}</Text>
+                <Text style={styles.performanceLabel}>Scans Completed</Text>
+              </View>
+
+              <View style={styles.performanceCard}>
+                <IconSymbol name="checkmark.seal.fill" size={24} color="#10B981" />
+                <Text style={styles.performanceValue}>{userStats.success_rate}%</Text>
+                <Text style={styles.performanceLabel}>Success Rate</Text>
+              </View>
+
+              <View style={styles.performanceCard}>
+                <IconSymbol name="wrench.fill" size={24} color="#8B5CF6" />
+                <Text style={styles.performanceValue}>{userStats.work_orders_completed}</Text>
+                <Text style={styles.performanceLabel}>WOs Completed</Text>
+              </View>
+
+              <View style={styles.performanceCard}>
+                <IconSymbol name="exclamationmark.triangle.fill" size={24} color="#F59E0B" />
+                <Text style={styles.performanceValue}>{userStats.exceptions_found}</Text>
+                <Text style={styles.performanceLabel}>Exceptions Found</Text>
+              </View>
+            </View>
+          </View>
+        )}
+
         {/* Quick Actions */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Quick Actions</Text>
@@ -221,27 +270,31 @@ export default function DashboardScreen() {
               activeOpacity={0.7}
             >
               <View style={[styles.actionIcon, { backgroundColor: '#10B981' }]}>
-                <IconSymbol name="plus.circle.fill" size={28} color="#fff" />
+                <IconSymbol name="wrench.fill" size={28} color="#fff" />
               </View>
-              <Text style={styles.actionText}>New Work Order</Text>
+              <Text style={styles.actionText}>Work Orders</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
               style={styles.actionButton}
-              onPress={() => router.push('/notifications')}
+              onPress={() => router.push('/scan-sessions')}
               activeOpacity={0.7}
             >
               <View style={[styles.actionIcon, { backgroundColor: '#F59E0B' }]}>
-                <IconSymbol name="list.bullet" size={28} color="#fff" />
+                <IconSymbol name="wave.3.right" size={28} color="#fff" />
               </View>
-              <Text style={styles.actionText}>View Exceptions</Text>
+              <Text style={styles.actionText}>My Scans</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity style={styles.actionButton} activeOpacity={0.7}>
+            <TouchableOpacity
+              style={styles.actionButton}
+              onPress={() => router.push('/vehicles')}
+              activeOpacity={0.7}
+            >
               <View style={[styles.actionIcon, { backgroundColor: '#8B5CF6' }]}>
-                <IconSymbol name="doc.text.fill" size={28} color="#fff" />
+                <IconSymbol name="car.fill" size={28} color="#fff" />
               </View>
-              <Text style={styles.actionText}>Daily Report</Text>
+              <Text style={styles.actionText}>Vehicles</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -250,12 +303,26 @@ export default function DashboardScreen() {
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Recent Activity</Text>
+            <TouchableOpacity onPress={() => router.push('/scan-sessions')}>
+              <Text style={styles.viewAllText}>View All</Text>
+            </TouchableOpacity>
           </View>
 
           {activities.length > 0 ? (
             <View style={styles.activityList}>
               {activities.map((activity) => (
-                <TouchableOpacity key={activity.id} style={styles.activityItem} activeOpacity={0.7}>
+                <TouchableOpacity
+                  key={activity.id}
+                  style={styles.activityItem}
+                  activeOpacity={0.7}
+                  onPress={() => {
+                    if (activity.type === 'scan_completed') {
+                      router.push('/scan-sessions');
+                    } else if (activity.type === 'work_order_completed') {
+                      router.push('/work-orders');
+                    }
+                  }}
+                >
                   <View style={[styles.activityIcon, { backgroundColor: activity.color + '20' }]}>
                     <IconSymbol name={activity.icon as any} size={24} color={activity.color} />
                   </View>
@@ -287,79 +354,65 @@ export default function DashboardScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8f9fa',
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  loadingText: {
-    marginTop: 12,
-    fontSize: 16,
-    color: '#666',
+    backgroundColor: COLORS.background,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 20,
-    paddingTop: 10,
+    padding: SPACING.xl,
+    paddingTop: SPACING.md,
   },
   greeting: {
-    fontSize: 16,
-    color: '#666',
-    marginBottom: 4,
+    fontSize: TYPOGRAPHY.fontSize.md,
+    color: COLORS.text.secondary,
+    marginBottom: SPACING.xs,
   },
   userName: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#1a1a1a',
+    fontSize: TYPOGRAPHY.fontSize.xxl,
+    fontWeight: TYPOGRAPHY.fontWeight.bold,
+    color: COLORS.text.primary,
   },
   notificationButton: {
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#fff',
+    backgroundColor: COLORS.surface,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 3,
+    ...SHADOWS.md,
   },
   badge: {
     position: 'absolute',
-    top: 8,
-    right: 8,
-    backgroundColor: '#FF3B30',
-    borderRadius: 10,
+    top: SPACING.sm,
+    right: SPACING.sm,
+    backgroundColor: COLORS.error.main,
+    borderRadius: BORDER_RADIUS.full,
     minWidth: 20,
     height: 20,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 6,
+    paddingHorizontal: SPACING.xs + 2,
     zIndex: 1,
   },
   badgeText: {
-    color: '#fff',
-    fontSize: 11,
-    fontWeight: '700',
+    color: '#FFFFFF',
+    fontSize: TYPOGRAPHY.fontSize.xs + 1,
+    fontWeight: TYPOGRAPHY.fontWeight.bold,
   },
   alertBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFF3CD',
-    marginHorizontal: 20,
-    padding: 16,
-    borderRadius: 12,
-    marginBottom: 20,
+    backgroundColor: COLORS.warning.light,
+    marginHorizontal: SPACING.xl,
+    padding: SPACING.lg,
+    borderRadius: BORDER_RADIUS.lg,
+    marginBottom: SPACING.xl,
     borderLeftWidth: 4,
-    borderLeftColor: '#FF3B30',
+    borderLeftColor: COLORS.error.main,
   },
   alertIcon: {
-    marginRight: 12,
+    marginRight: SPACING.md,
   },
   alertContent: {
     flex: 1,
@@ -421,6 +474,41 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#1a1a1a',
     marginBottom: 16,
+  },
+  viewAllText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#6366F1',
+  },
+  performanceContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+  },
+  performanceCard: {
+    width: (width - 52) / 2,
+    backgroundColor: '#fff',
+    padding: 16,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginBottom: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  performanceValue: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#1a1a1a',
+    marginTop: 8,
+    marginBottom: 4,
+  },
+  performanceLabel: {
+    fontSize: 12,
+    color: '#666',
+    textAlign: 'center',
   },
   quickActions: {
     flexDirection: 'row',

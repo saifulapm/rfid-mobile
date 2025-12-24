@@ -5,16 +5,17 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  SafeAreaView,
   TextInput,
   FlatList,
   RefreshControl,
-  ActivityIndicator,
 } from 'react-native';
-import { IconSymbol } from '@/components/ui/icon-symbol';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { IconSymbol, StatusBadge, EmptyState, ListSkeleton } from '@/components/ui';
 import { router } from 'expo-router';
 import { vehicleService, Vehicle } from '@/services/vehicle.service';
 import { useAuth } from '@/contexts/AuthContext';
+import { COLORS, SPACING, TYPOGRAPHY, BORDER_RADIUS, SHADOWS } from '@/constants/design-system';
+import { logger } from '@/utils/logger';
 
 type StatusType = 'all' | 'active' | 'warning' | 'locked' | 'maintenance' | 'retired';
 
@@ -49,7 +50,7 @@ export default function VehiclesScreen() {
       const response = await vehicleService.getVehicles({ per_page: 500 });
       setAllVehicles(response.data);
     } catch (error) {
-      console.error('Error loading vehicles:', error);
+      logger.error('Error loading vehicles', error);
     } finally {
       setIsLoading(false);
     }
@@ -63,7 +64,7 @@ export default function VehiclesScreen() {
       });
       setAllVehicles(response.data);
     } catch (error) {
-      console.error('Error searching vehicles:', error);
+      logger.error('Error searching vehicles', error);
     }
   };
 
@@ -98,76 +99,39 @@ export default function VehiclesScreen() {
     };
   }, [allVehicles]);
 
-  const getStatusColor = (status: string) => {
-    switch (status.toLowerCase()) {
-      case 'active':
-        return '#34C759';
-      case 'warning':
-        return '#FF9500';
-      case 'locked':
-        return '#FF3B30';
-      case 'maintenance':
-        return '#5856D6';
-      case 'retired':
-        return '#8E8E93';
-      case 'inactive':
-        return '#999';
-      default:
-        return '#999';
-    }
-  };
-
-  const getStatusIcon = (status: string) => {
-    switch (status.toLowerCase()) {
-      case 'active':
-        return 'checkmark.circle.fill';
-      case 'warning':
-        return 'exclamationmark.triangle.fill';
-      case 'locked':
-        return 'lock.fill';
-      case 'maintenance':
-        return 'wrench.fill';
-      case 'retired':
-        return 'arrow.down.circle.fill';
-      case 'inactive':
-        return 'circle.fill';
-      default:
-        return 'circle.fill';
-    }
-  };
-
   const renderVehicleCard = useCallback(({ item: vehicle }: { item: Vehicle }) => (
     <TouchableOpacity
       style={styles.vehicleCard}
       activeOpacity={0.7}
       onPress={() => {
-        // Navigate to vehicle details
-        // router.push(`/vehicles/${vehicle.vehicle_id}`);
+        router.push(`/vehicle-details?vehicle_id=${vehicle.vehicle_id}`);
       }}
     >
       <View style={styles.vehicleHeader}>
         <View style={styles.vehicleHeaderLeft}>
-          <View style={[styles.statusDot, { backgroundColor: getStatusColor(vehicle.status) }]} />
           <Text style={styles.licensePlate}>{vehicle.license_plate}</Text>
         </View>
-        {vehicle.exceptions > 0 && (
-          <View style={styles.exceptionBadge}>
-            <IconSymbol name="exclamationmark" size={12} color="#fff" />
-            <Text style={styles.exceptionBadgeText}>{vehicle.exceptions}</Text>
-          </View>
-        )}
+        <View style={styles.badgeRow}>
+          <StatusBadge status={vehicle.status as any} size="small" />
+          {vehicle.exceptions > 0 && (
+            <View style={styles.exceptionBadge}>
+              <IconSymbol name="exclamationmark" size={12} color={COLORS.surface} />
+              <Text style={styles.exceptionBadgeText}>{vehicle.exceptions}</Text>
+            </View>
+          )}
+        </View>
       </View>
 
       <View style={styles.vehicleInfo}>
         <View style={styles.infoRow}>
-          <IconSymbol name="car.fill" size={16} color="#666" />
+          <IconSymbol name="car.fill" size={16} color={COLORS.text.secondary} />
           <Text style={styles.infoText}>
             {vehicle.vehicle_type || 'Unknown'} {vehicle.make && `- ${vehicle.make}`} {vehicle.model}
           </Text>
         </View>
         {vehicle.depot && (
           <View style={styles.infoRow}>
-            <IconSymbol name="location.fill" size={16} color="#666" />
+            <IconSymbol name="location.fill" size={16} color={COLORS.text.secondary} />
             <Text style={styles.infoText}>{vehicle.depot.depot_name}</Text>
           </View>
         )}
@@ -175,19 +139,12 @@ export default function VehiclesScreen() {
 
       <View style={styles.vehicleFooter}>
         <View style={styles.tireInfo}>
-          <IconSymbol name="circle.grid.3x3.fill" size={16} color="#007AFF" />
+          <IconSymbol name="circle.grid.3x3.fill" size={16} color={COLORS.primary[500]} />
           <Text style={styles.tireCount}>{vehicle.expected_tire_count} Tires</Text>
         </View>
         {vehicle.template && (
           <Text style={styles.templateText}>{vehicle.template.template_name}</Text>
         )}
-      </View>
-
-      <View style={[styles.statusBar, { backgroundColor: getStatusColor(vehicle.status) + '20' }]}>
-        <IconSymbol name={getStatusIcon(vehicle.status) as any} size={16} color={getStatusColor(vehicle.status)} />
-        <Text style={[styles.statusText, { color: getStatusColor(vehicle.status) }]}>
-          {vehicle.status.charAt(0).toUpperCase() + vehicle.status.slice(1)}
-        </Text>
       </View>
     </TouchableOpacity>
   ), []);
@@ -202,9 +159,9 @@ export default function VehiclesScreen() {
             <Text style={styles.statLabel}>Total:</Text>
             <Text style={styles.statValue}>{filterCounts.all}</Text>
           </View>
-          <View style={[styles.statBadge, { backgroundColor: '#FFF3CD' }]}>
+          <View style={[styles.statBadge, { backgroundColor: COLORS.warning.light }]}>
             <Text style={styles.statLabel}>Alerts:</Text>
-            <Text style={[styles.statValue, { color: '#FF9500' }]}>
+            <Text style={[styles.statValue, { color: COLORS.warning.main }]}>
               {allVehicles.filter(v => v.exceptions > 0).length}
             </Text>
           </View>
@@ -214,17 +171,17 @@ export default function VehiclesScreen() {
       {/* Search Bar */}
       <View style={styles.searchContainer}>
         <View style={styles.searchBar}>
-          <IconSymbol name="magnifyingglass" size={20} color="#999" />
+          <IconSymbol name="magnifyingglass" size={20} color={COLORS.text.tertiary} />
           <TextInput
             style={styles.searchInput}
             placeholder="Search by license, type, or depot"
-            placeholderTextColor="#999"
+            placeholderTextColor={COLORS.text.tertiary}
             value={searchQuery}
             onChangeText={setSearchQuery}
           />
           {searchQuery.length > 0 && (
             <TouchableOpacity onPress={() => setSearchQuery('')}>
-              <IconSymbol name="xmark.circle.fill" size={20} color="#999" />
+              <IconSymbol name="xmark.circle.fill" size={20} color={COLORS.text.tertiary} />
             </TouchableOpacity>
           )}
         </View>
@@ -279,28 +236,26 @@ export default function VehiclesScreen() {
   ), [filterCounts, searchQuery, filterStatus, allVehicles]);
 
   const ListEmptyComponent = useCallback(() => (
-    <View style={styles.emptyState}>
-      <IconSymbol name="car.fill" size={64} color="#ddd" />
-      <Text style={styles.emptyText}>No vehicles found</Text>
-      <Text style={styles.emptySubtext}>
-        {searchQuery ? 'Try adjusting your search' : 'No vehicles available'}
-      </Text>
-    </View>
+    <EmptyState
+      icon="car.fill"
+      title="No Vehicles Found"
+      description={searchQuery ? 'Try adjusting your search' : 'No vehicles available'}
+    />
   ), [searchQuery]);
 
   if (isLoading) {
     return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#6366F1" />
-          <Text style={styles.loadingText}>Loading vehicles...</Text>
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <View style={styles.header}>
+          <Text style={styles.headerTitle}>Vehicles</Text>
         </View>
+        <ListSkeleton count={6} />
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <FlatList
         data={filteredVehicles}
         renderItem={renderVehicleCard}
@@ -313,7 +268,7 @@ export default function VehiclesScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor="#6366F1"
+            tintColor={COLORS.primary[500]}
           />
         }
         // Performance optimizations
@@ -330,113 +285,99 @@ export default function VehiclesScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8f9fa',
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  loadingText: {
-    marginTop: 12,
-    fontSize: 16,
-    color: '#666',
+    backgroundColor: COLORS.background,
   },
   listContentContainer: {
-    paddingBottom: 20,
+    paddingBottom: SPACING.xl,
   },
   header: {
-    padding: 20,
-    paddingTop: 10,
+    padding: SPACING.xl,
+    paddingTop: SPACING.sm,
   },
   headerTitle: {
-    fontSize: 32,
-    fontWeight: '700',
-    color: '#1a1a1a',
-    marginBottom: 12,
+    fontSize: TYPOGRAPHY.fontSize.xxxl,
+    fontWeight: TYPOGRAPHY.fontWeight.bold,
+    color: COLORS.text.primary,
+    marginBottom: SPACING.md,
   },
   statsRow: {
     flexDirection: 'row',
-    gap: 12,
+    gap: SPACING.md,
   },
   statBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#E8F5E9',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-    gap: 6,
+    backgroundColor: COLORS.success.light,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.xs,
+    borderRadius: BORDER_RADIUS.md,
+    gap: SPACING.xs,
   },
   statLabel: {
-    fontSize: 14,
-    color: '#666',
-    fontWeight: '500',
+    fontSize: TYPOGRAPHY.fontSize.md,
+    color: COLORS.text.secondary,
+    fontWeight: TYPOGRAPHY.fontWeight.medium,
   },
   statValue: {
-    fontSize: 16,
-    color: '#34C759',
-    fontWeight: '700',
+    fontSize: TYPOGRAPHY.fontSize.md,
+    color: COLORS.success.main,
+    fontWeight: TYPOGRAPHY.fontWeight.bold,
   },
   searchContainer: {
-    paddingHorizontal: 20,
-    marginBottom: 12,
+    paddingHorizontal: SPACING.xl,
+    marginBottom: SPACING.md,
   },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    paddingHorizontal: 16,
+    backgroundColor: COLORS.surface,
+    borderRadius: BORDER_RADIUS.lg,
+    paddingHorizontal: SPACING.lg,
     height: 48,
-    gap: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
+    gap: SPACING.md,
+    ...SHADOWS.sm,
   },
   searchInput: {
     flex: 1,
-    fontSize: 16,
-    color: '#1a1a1a',
+    fontSize: TYPOGRAPHY.fontSize.md,
+    color: COLORS.text.primary,
   },
   filterContainer: {
     maxHeight: 44,
-    marginBottom: 12,
+    marginBottom: SPACING.md,
   },
   filterContent: {
-    paddingHorizontal: 20,
-    gap: 8,
+    paddingHorizontal: SPACING.xl,
+    gap: SPACING.sm,
   },
   filterChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 6,
-    borderRadius: 16,
-    backgroundColor: '#fff',
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.xs,
+    borderRadius: BORDER_RADIUS.lg,
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: '#ddd',
-    gap: 8,
+    borderColor: COLORS.border,
+    gap: SPACING.sm,
   },
   filterChipActive: {
-    backgroundColor: '#6366F1',
-    borderColor: '#6366F1',
+    backgroundColor: COLORS.primary[500],
+    borderColor: COLORS.primary[500],
   },
   filterChipText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#666',
+    fontSize: TYPOGRAPHY.fontSize.md,
+    fontWeight: TYPOGRAPHY.fontWeight.semibold,
+    color: COLORS.text.secondary,
   },
   filterChipTextActive: {
-    color: '#fff',
+    color: COLORS.surface,
   },
   filterBadge: {
-    backgroundColor: '#f0f0f0',
-    paddingHorizontal: 8,
+    backgroundColor: COLORS.gray[100],
+    paddingHorizontal: SPACING.sm,
     paddingVertical: 2,
-    borderRadius: 10,
+    borderRadius: BORDER_RADIUS.sm,
     minWidth: 24,
     alignItems: 'center',
   },
@@ -444,122 +385,91 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.3)',
   },
   filterBadgeText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#666',
+    fontSize: TYPOGRAPHY.fontSize.sm,
+    fontWeight: TYPOGRAPHY.fontWeight.bold,
+    color: COLORS.text.secondary,
   },
   filterBadgeTextActive: {
-    color: '#fff',
+    color: COLORS.surface,
   },
   vehicleCard: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 12,
-    marginHorizontal: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 3,
+    backgroundColor: COLORS.surface,
+    borderRadius: BORDER_RADIUS.lg,
+    padding: SPACING.lg,
+    marginBottom: SPACING.md,
+    marginHorizontal: SPACING.xl,
+    ...SHADOWS.md,
   },
   vehicleHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: SPACING.md,
   },
   vehicleHeaderLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: SPACING.sm,
+    flex: 1,
   },
-  statusDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
+  badgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
   },
   licensePlate: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#1a1a1a',
+    fontSize: TYPOGRAPHY.fontSize.xl,
+    fontWeight: TYPOGRAPHY.fontWeight.bold,
+    color: COLORS.text.primary,
   },
   exceptionBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FF3B30',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-    gap: 4,
+    backgroundColor: COLORS.error.main,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: SPACING.xs,
+    borderRadius: BORDER_RADIUS.lg,
+    gap: SPACING.xs,
   },
   exceptionBadgeText: {
-    color: '#fff',
-    fontSize: 12,
-    fontWeight: '700',
+    color: COLORS.surface,
+    fontSize: TYPOGRAPHY.fontSize.sm,
+    fontWeight: TYPOGRAPHY.fontWeight.bold,
   },
   vehicleInfo: {
-    marginBottom: 12,
-    gap: 8,
+    marginBottom: SPACING.md,
+    gap: SPACING.sm,
   },
   infoRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: SPACING.sm,
   },
   infoText: {
-    fontSize: 14,
-    color: '#666',
+    fontSize: TYPOGRAPHY.fontSize.md,
+    color: COLORS.text.secondary,
     flex: 1,
   },
   vehicleFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingTop: 12,
+    paddingTop: SPACING.md,
     borderTopWidth: 1,
-    borderTopColor: '#f0f0f0',
-    marginBottom: 12,
+    borderTopColor: COLORS.border,
   },
   tireInfo: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: SPACING.xs,
   },
   tireCount: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#007AFF',
+    fontSize: TYPOGRAPHY.fontSize.md,
+    fontWeight: TYPOGRAPHY.fontWeight.semibold,
+    color: COLORS.primary[500],
   },
   templateText: {
-    fontSize: 12,
-    color: '#999',
-  },
-  statusBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 8,
-    borderRadius: 8,
-  },
-  statusText: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  emptyState: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 60,
-  },
-  emptyText: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#666',
-    marginTop: 16,
-  },
-  emptySubtext: {
-    fontSize: 14,
-    color: '#999',
-    marginTop: 8,
+    fontSize: TYPOGRAPHY.fontSize.sm,
+    color: COLORS.text.tertiary,
   },
 });
