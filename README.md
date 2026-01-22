@@ -161,6 +161,6 @@ The app uses realistic dummy data including:
 
 © 2024 RFID Tire Management System. All Rights Reserved.
 
-## Contact
+## Contact 
 
 For demo questions or feedback, please contact the development team.
